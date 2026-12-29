@@ -1,0 +1,7 @@
+model,nrounds,mtry,min_node,sample_frac,eta,max_depth,min_child_weight,subsample,colsample_bytree,lambda,learning_rate,num_leaves,min_data_in_leaf,feature_fraction,bagging_fraction,lambda_l2
+RF_semua,500,12,10,1,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA
+XGB_semua,461,NA,NA,NA,0.03,5,5,0.8,0.5,5,NA,NA,NA,NA,NA,NA
+LGB_semua,108,NA,NA,NA,NA,NA,NA,NA,NA,NA,0.1,15,5,0.7,1,1
+RF_kesatuan,500,7,10,1,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA
+XGB_kesatuan,360,NA,NA,NA,0.03,6,10,0.8,0.5,5,NA,NA,NA,NA,NA,NA
+LGB_kesatuan,413,NA,NA,NA,NA,NA,NA,NA,NA,NA,0.03,15,20,0.5,0.7,1
