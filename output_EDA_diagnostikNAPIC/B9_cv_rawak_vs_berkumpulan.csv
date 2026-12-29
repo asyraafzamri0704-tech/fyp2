@@ -1,0 +1,4 @@
+jenis_cv,rmse_kumpulan,rmse_skim,peratus_ujian_skim_tidak_dilihat
+rawak,0.622,0.441,9.921
+berkumpulan_id,0.623,0.448,10.226
+berkumpulan_skim,0.627,0.627,100
