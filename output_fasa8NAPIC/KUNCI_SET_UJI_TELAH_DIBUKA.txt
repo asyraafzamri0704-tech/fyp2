@@ -1,0 +1,7 @@
+Status: SELESAI
+Cap masa: 2026-12-28 01:10:37
+MD5 fasa4_latih.csv: 81b17403ab490680d14d6a4e42bffe49
+Model dinilai: Asas (log luas), OLS_tetap, OLS_kesatuan, OLS_persilangan, OLS_penuh, OLS_interaksi, OLS_kesatuan_WLS, OLS_interaksi_WLS, Lasso, Ridge, RF_semua, XGB_semua, LGB_semua, RF_kesatuan, XGB_kesatuan, LGB_kesatuan
+Terbaik A (CV): OLS_interaksi_WLS | Terbaik B (CV): XGB_semua
+Bootstrap: 2000 ulangan, kluster kumpulan_projek , biji 2026
+Jangan ubah model berdasarkan keputusan set uji.

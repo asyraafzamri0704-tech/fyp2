@@ -1,0 +1,5 @@
+perbandingan,metrik,model_a,model_b,beza,bawah,atas,p_bootstrap,p_holm_utama,bererti
+Terbaik B lwn terbaik A,RMSE_ln,XGB_semua,OLS_interaksi_WLS,-0.0356,-0.0535,-0.0177,5e-4,0.001,TRUE
+Terbaik B lwn OLS_kesatuan,RMSE_ln,XGB_semua,OLS_kesatuan,-0.0408,-0.0577,-0.0234,5e-4,0.001,TRUE
+Terbaik A lwn garis dasar,RMSE_ln,OLS_interaksi_WLS,Asas (log luas),-0.0998,-0.1262,-0.0744,5e-4,NA,TRUE
+Terbaik B lwn garis dasar,RMSE_ln,XGB_semua,Asas (log luas),-0.1355,-0.164,-0.1081,5e-4,NA,TRUE

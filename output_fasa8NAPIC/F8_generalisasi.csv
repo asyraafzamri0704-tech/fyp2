@@ -1,0 +1,17 @@
+model,laluan,RMSE_ln_uji,rmse_cv,beza_uji_tolak_cv,nisbah_uji_kepada_cv
+Asas (log luas),Garis dasar,0.4136,0.4426,-0.029,0.9345
+OLS_tetap,Laluan A,0.3345,0.3671,-0.0326,0.9112
+OLS_kesatuan,Laluan A,0.3189,0.3506,-0.0317,0.9095
+OLS_persilangan,Laluan A,0.3253,0.3542,-0.0289,0.9183
+OLS_penuh,Laluan A,0.3165,0.3495,-0.033,0.9056
+OLS_interaksi,Laluan A,0.3126,0.3455,-0.0329,0.9049
+OLS_kesatuan_WLS,Laluan A,0.3203,0.3505,-0.0302,0.9138
+OLS_interaksi_WLS,Laluan A,0.3137,0.345,-0.0313,0.9094
+Lasso,Laluan A,0.3178,0.3503,-0.0325,0.9072
+Ridge,Laluan A,0.3186,0.3521,-0.0335,0.9048
+RF_semua,Laluan B,0.2753,0.3099,-0.0345,0.8886
+XGB_semua,Laluan B,0.2781,0.3087,-0.0306,0.9008
+LGB_semua,Laluan B,0.2747,0.311,-0.0363,0.8833
+RF_kesatuan,Laluan B,0.2759,0.3119,-0.036,0.8847
+XGB_kesatuan,Laluan B,0.2779,0.311,-0.0331,0.8936
+LGB_kesatuan,Laluan B,0.2788,0.3118,-0.033,0.8942

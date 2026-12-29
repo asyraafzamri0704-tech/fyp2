@@ -1,0 +1,13 @@
+model,kategori,n,kalibrasi_tanpa_smearing,kalibrasi_dengan_smearing
+Asas (log luas),Landed,170,1.1543,1.0436
+Asas (log luas),Semua,691,1.0982,0.9928
+Asas (log luas),Strata,521,1.0583,0.9568
+OLS_kesatuan,Landed,170,1.0712,0.9934
+OLS_kesatuan,Semua,691,1.0706,1.0052
+OLS_kesatuan,Strata,521,1.0701,1.0145
+OLS_interaksi_WLS,Landed,170,1.1033,1.0245
+OLS_interaksi_WLS,Semua,691,1.0752,1.0106
+OLS_interaksi_WLS,Strata,521,1.0543,1.0002
+XGB_semua,Landed,170,1.0483,0.9994
+XGB_semua,Semua,691,1.0419,0.996
+XGB_semua,Strata,521,1.0369,0.9933

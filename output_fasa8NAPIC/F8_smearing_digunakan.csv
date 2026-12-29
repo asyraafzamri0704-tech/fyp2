@@ -1,0 +1,17 @@
+model,mod_smear,faktor_global
+OLS_tetap,kumpulan,1.06746
+OLS_kesatuan,kumpulan,1.0665
+OLS_persilangan,kumpulan,1.06326
+OLS_penuh,kumpulan,1.06266
+OLS_interaksi,kumpulan,1.06379
+OLS_kesatuan_WLS,kumpulan,1.06643
+OLS_interaksi_WLS,kumpulan,1.06402
+Lasso,kumpulan,1.06168
+Ridge,kumpulan,1.06308
+RF_semua,kumpulan,1.05436
+XGB_semua,kumpulan,1.04757
+LGB_semua,kumpulan,1.05077
+RF_kesatuan,kumpulan,1.05546
+XGB_kesatuan,kumpulan,1.04966
+LGB_kesatuan,kumpulan,1.04983
+Asas (log luas),global,1.1061
