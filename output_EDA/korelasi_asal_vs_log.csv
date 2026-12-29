@@ -1,0 +1,3 @@
+pasangan,pearson,spearman
+Luas vs Harga (skala asal),0.801,0.864
+log(Luas) vs log(Harga),0.875,0.864
