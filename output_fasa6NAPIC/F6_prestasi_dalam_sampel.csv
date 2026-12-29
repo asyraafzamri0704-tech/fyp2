@@ -1,0 +1,10 @@
+model,rmse_latih,mae_latih,r2_latih
+OLS_tetap,0.3657,0.2723,0.8397
+OLS_kesatuan,0.3442,0.2543,0.858
+OLS_persilangan,0.3515,0.2611,0.8519
+OLS_penuh,0.3405,0.2482,0.861
+OLS_interaksi,0.3378,0.2484,0.8632
+OLS_kesatuan_WLS,0.3444,0.2539,0.8578
+OLS_interaksi_WLS,0.3385,0.248,0.8626
+Lasso,0.3464,0.2552,0.8561
+Ridge,0.3476,0.2551,0.8551

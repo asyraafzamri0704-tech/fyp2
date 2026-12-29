@@ -1,0 +1,64 @@
+model,kumpulan,faktor
+OLS_tetap,Flat,1.161674361786001
+OLS_tetap,Flat Kos Rendah,0.9765946871362134
+OLS_tetap,Kondominium,1.109886391636867
+OLS_tetap,Pangsapuri,0.9566870102330421
+OLS_tetap,Rumah Sesebuah/Berkembar,1.1302256703193911
+OLS_tetap,Teres Mewah,1.0734432784620447
+OLS_tetap,Teres/Kluster/Town House,1.0439526394331224
+OLS_kesatuan,Flat,1.111969305346501
+OLS_kesatuan,Flat Kos Rendah,1.158909054090329
+OLS_kesatuan,Kondominium,1.0523273559472022
+OLS_kesatuan,Pangsapuri,1.0385426443386148
+OLS_kesatuan,Rumah Sesebuah/Berkembar,1.1031077870824197
+OLS_kesatuan,Teres Mewah,1.0661677771942522
+OLS_kesatuan,Teres/Kluster/Town House,1.0512465773791297
+OLS_persilangan,Flat,1.1050524025975095
+OLS_persilangan,Flat Kos Rendah,1.0924493460714466
+OLS_persilangan,Kondominium,1.0565221622116758
+OLS_persilangan,Pangsapuri,1.0348019877457275
+OLS_persilangan,Rumah Sesebuah/Berkembar,1.1333562182340082
+OLS_persilangan,Teres Mewah,1.0728838381941153
+OLS_persilangan,Teres/Kluster/Town House,1.037043217464689
+OLS_penuh,Flat,1.1248802771642894
+OLS_penuh,Flat Kos Rendah,1.178791885564428
+OLS_penuh,Kondominium,1.0460781950544125
+OLS_penuh,Pangsapuri,1.0258350896483857
+OLS_penuh,Rumah Sesebuah/Berkembar,1.091250670789627
+OLS_penuh,Teres Mewah,1.059861047784467
+OLS_penuh,Teres/Kluster/Town House,1.0469392050091466
+OLS_interaksi,Flat,1.1133326752103483
+OLS_interaksi,Flat Kos Rendah,1.147708655503682
+OLS_interaksi,Kondominium,1.0522937145476075
+OLS_interaksi,Pangsapuri,1.0382278476397564
+OLS_interaksi,Rumah Sesebuah/Berkembar,1.0998922865428102
+OLS_interaksi,Teres Mewah,1.0590167030067426
+OLS_interaksi,Teres/Kluster/Town House,1.0419248601842477
+OLS_kesatuan_WLS,Flat,1.1124099046229727
+OLS_kesatuan_WLS,Flat Kos Rendah,1.158307696148413
+OLS_kesatuan_WLS,Kondominium,1.0517121377828658
+OLS_kesatuan_WLS,Pangsapuri,1.0381295424736776
+OLS_kesatuan_WLS,Rumah Sesebuah/Berkembar,1.1054328816723311
+OLS_kesatuan_WLS,Teres Mewah,1.0673227753260275
+OLS_kesatuan_WLS,Teres/Kluster/Town House,1.052226217961192
+OLS_interaksi_WLS,Flat,1.1135194320562003
+OLS_interaksi_WLS,Flat Kos Rendah,1.148032407604288
+OLS_interaksi_WLS,Kondominium,1.0518575847733498
+OLS_interaksi_WLS,Pangsapuri,1.0381413163100996
+OLS_interaksi_WLS,Rumah Sesebuah/Berkembar,1.1098024473218837
+OLS_interaksi_WLS,Teres Mewah,1.0605883395802018
+OLS_interaksi_WLS,Teres/Kluster/Town House,1.0411321787538332
+Lasso,Flat,1.1357366682859475
+Lasso,Flat Kos Rendah,1.0680018833453255
+Lasso,Kondominium,1.0665472037480408
+Lasso,Pangsapuri,1.0072751484929545
+Lasso,Rumah Sesebuah/Berkembar,1.129438458164168
+Lasso,Teres Mewah,1.0676165239165203
+Lasso,Teres/Kluster/Town House,1.038691681112455
+Ridge,Flat,1.0995429443083524
+Ridge,Flat Kos Rendah,1.065754609675248
+Ridge,Kondominium,1.0785274570254122
+Ridge,Pangsapuri,0.9988009415711387
+Ridge,Rumah Sesebuah/Berkembar,1.1182043876913152
+Ridge,Teres Mewah,1.0684821284845913
+Ridge,Teres/Kluster/Town House,1.0451155105894954

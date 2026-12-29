@@ -1,0 +1,6 @@
+model,bil_lajur_diminta,bil_lajur_model,landed_dalam_model,tindakan
+OLS_tetap,5,5,TRUE,tiada
+OLS_kesatuan,24,22,FALSE,rujukan_kumpulan_jenis: kump_Kondominium | alias_landed: landed tepat boleh diwakili oleh lajur lain (dummy kump_*); landed dibuang
+OLS_persilangan,11,11,TRUE,tiada
+OLS_penuh,41,37,FALSE,rujukan_mukim: mukim_BATU | rujukan_kumpulan_jenis: kump_Kondominium | rujukan_skim_besar: skimd_LAIN.LAIN | alias_landed: landed tepat boleh diwakili oleh lajur lain (dummy kump_*); landed dibuang
+OLS_interaksi,26,24,FALSE,rujukan_kumpulan_jenis: kump_Kondominium | alias_landed: landed tepat boleh diwakili oleh lajur lain (dummy kump_*); landed dibuang
