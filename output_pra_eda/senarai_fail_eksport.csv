@@ -1,0 +1,4 @@
+fail,baris,lajur,dummy_kosong_dibuang
+Dataset_Hartanah_KL_OneHot_Bersih.csv,3457,921,1
+Dataset_Hartanah_KL_OneHot_Bersih_sensitiviti.csv,3332,921,1
+Dataset_Hartanah_KL_OneHot_Bersih_tanpa_pencilan.csv,3448,921,1

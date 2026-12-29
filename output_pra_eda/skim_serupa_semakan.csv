@@ -1,0 +1,19 @@
+skim_a,skim_b,kesamaan,n_a,n_b,beza_nombor,cadangan
+BANDAR BARU WANGSA MAJU SEKSYEN 1,BANDAR BARU WANGSA MAJU SEKSYEN 10,0.971,10,3,TRUE,kemungkinan entiti berbeza (nombor blok/fasa/seksyen)
+BANDAR BARU WANGSA MAJU SEKSYEN 1,BANDAR BARU WANGSA MAJU SEKSYEN 2,0.97,10,19,TRUE,kemungkinan entiti berbeza (nombor blok/fasa/seksyen)
+BANDAR BARU WANGSA MAJU SEKSYEN 1,BANDAR BARU WANGSA MAJU SEKSYEN 4,0.97,10,8,TRUE,kemungkinan entiti berbeza (nombor blok/fasa/seksyen)
+BANDAR BARU WANGSA MAJU SEKSYEN 2,BANDAR BARU WANGSA MAJU SEKSYEN 4,0.97,19,8,TRUE,kemungkinan entiti berbeza (nombor blok/fasa/seksyen)
+TAMAN KOPERASI POLIS FASA 1,TAMAN KOPERASI POLIS FASA 2,0.963,2,9,TRUE,kemungkinan entiti berbeza (nombor blok/fasa/seksyen)
+PLATINUM LAKE CONDO PV10,PLATINUM LAKE CONDO PV12,0.958,3,3,TRUE,kemungkinan entiti berbeza (nombor blok/fasa/seksyen)
+PLATINUM LAKE CONDO PV10,PLATINUM LAKE CONDO PV15,0.958,3,3,TRUE,kemungkinan entiti berbeza (nombor blok/fasa/seksyen)
+PLATINUM LAKE CONDO PV12,PLATINUM LAKE CONDO PV15,0.958,3,3,TRUE,kemungkinan entiti berbeza (nombor blok/fasa/seksyen)
+PLATINUM HILL CONDO PV3,PLATINUM HILL CONDO PV5,0.957,3,3,TRUE,kemungkinan entiti berbeza (nombor blok/fasa/seksyen)
+PLATINUM HILL CONDO PV3,PLATINUM HILL CONDO PV8,0.957,3,4,TRUE,kemungkinan entiti berbeza (nombor blok/fasa/seksyen)
+PLATINUM HILL CONDO PV5,PLATINUM HILL CONDO PV8,0.957,3,4,TRUE,kemungkinan entiti berbeza (nombor blok/fasa/seksyen)
+BUKIT BANDARAYA AREA B,BUKIT BANDARAYA AREA C,0.955,2,1,FALSE,semak ejaan atau nama alternatif
+BUKIT BANDARAYA AREA B,BUKIT BANDARAYA AREA F,0.955,2,6,FALSE,semak ejaan atau nama alternatif
+BUKIT BANDARAYA AREA C,BUKIT BANDARAYA AREA F,0.955,1,6,FALSE,semak ejaan atau nama alternatif
+BANDAR BARU WANGSA MAJU SEKSYEN 10,BANDAR BARU WANGSA MAJU SEKSYEN 2,0.941,3,19,TRUE,kemungkinan entiti berbeza (nombor blok/fasa/seksyen)
+BANDAR BARU WANGSA MAJU SEKSYEN 10,BANDAR BARU WANGSA MAJU SEKSYEN 4,0.941,3,8,TRUE,kemungkinan entiti berbeza (nombor blok/fasa/seksyen)
+KIARA RESIDENCE BUKIT JALIL,KIARA RESIDENCE BUKIT JALIL 2,0.931,7,6,TRUE,kemungkinan entiti berbeza (nombor blok/fasa/seksyen)
+KUCHAI ENTREPRENEURS PARK,KUCHAI ENTREPRENUERS PARK,0.92,3,2,FALSE,semak ejaan atau nama alternatif

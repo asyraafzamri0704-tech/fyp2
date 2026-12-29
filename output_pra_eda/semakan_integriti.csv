@@ -1,0 +1,16 @@
+semakan,hasil
+nilai_hilang_lajur_asas,0
+harga_tidak_positif,0
+luas_tidak_positif,0
+sisihan_maksimum_log_harga,1.7763568394002505e-15
+sisihan_maksimum_log_luas,8.881784197001252e-16
+baris_one_hot_mukim_tidak_tepat_satu,0
+baris_one_hot_skim_tidak_tepat_satu,0
+baris_one_hot_jenis_tidak_tepat_satu,0
+baris_one_hot_kumpulan_tidak_tepat_satu,0
+padanan_label_mukim_sah,1
+padanan_label_skim_sah,1
+padanan_label_jenis_sah,1
+padanan_label_kumpulan_sah,1
+luas_lot_tidak_positif,0
+sisihan_maksimum_log_luas_lot,8.881784197001252e-16
