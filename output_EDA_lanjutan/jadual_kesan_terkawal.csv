@@ -1,0 +1,16 @@
+dimensi,aras,bil_ada,peratus_ada,lift_mentah,lift_m2,lift_strata,kesan_terkawal_pct,ci_bawah,ci_atas,p_nilai
+Kumpulan jenis,Rumah Sesebuah/Berkembar,213,6.2,5.849,2.123,NA,24.1,16.1,32.6,1.94e-10
+Kumpulan jenis,Teres Mewah,22,0.6,5.586,2.25,NA,13.7,-5.3,36.5,0.17
+Kumpulan jenis,Kondominium,1492,43.2,1.788,1.329,2.509,12.9,9.5,16.3,4.78e-15
+Kumpulan jenis,Teres/Kluster/Town House,623,18,1.64,1.27,NA,9.2,5.1,13.4,6.22e-6
+Kumpulan jenis,Flat Kos Rendah,285,8.2,0.317,0.65,0.4,-16,-20.7,-11.1,2.49e-9
+Kumpulan jenis,Flat,224,6.5,0.406,0.668,0.495,-17.7,-22.7,-12.5,7.26e-10
+Kumpulan jenis,Pangsapuri,598,17.3,0.515,0.691,0.648,-19.5,-22.6,-16.3,9.98e-28
+Mukim,KUALA LUMPUR,724,20.9,0.982,1.027,0.833,11.6,7.8,15.5,4.04e-10
+Mukim,BATU,855,24.7,1.6,1.246,1.758,8.4,5,12,9.84e-7
+Mukim,BANDAR KUALA LUMPUR,439,12.7,1.073,1.038,1.187,2.2,-2,6.6,0.311
+Mukim,HULU KELANG,35,1,0.496,0.761,0.5,-3.9,-16.6,10.6,0.579
+Mukim,AMPANG,58,1.7,0.799,0.87,0.826,-5.7,-15.3,5,0.288
+Mukim,SETAPAK,617,17.8,0.783,0.904,0.915,-8.3,-11.6,-4.9,2.79e-6
+Mukim,PETALING,703,20.3,0.862,0.897,0.796,-10.9,-13.9,-7.9,2.94e-11
+Mukim,LAIN-LAIN,26,0.8,0.795,0.755,0.957,-23.4,-34.7,-10.3,9.91e-4
