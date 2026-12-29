@@ -1,0 +1,54 @@
+## Dijana oleh Fasa5_Pemilihan_Ciri_RFE_ElasticNet_NAPIC.R v3 (set latihan sahaja)
+## Cap masa      : 2026-12-27 10:38:17
+## fasa4_latih.csv MD5: 81b17403ab490680d14d6a4e42bffe49 | n latihan = 2766
+## Biji rawak    : 2026
+## Kaedah        : RFE (Random Forest ranger, 300 pokok) + Elastic Net (glmnet, alfa grid 0.25/0.5/0.75/1, lambda.1se), CV 10-lipat berkumpulan bersarang
+## Ambang kekal  : >= 0.7 daripada lipatan | Peraturan saiz RFE: 1se (sama untuk A dan B)
+## Gabungan      : PERSILANGAN RFE dan Elastic Net (analisis sensitiviti)
+## Laluan A      : calon kump_*, RFE saiz 12 calon
+## Laluan B      : calon jenis_*, RFE saiz 12 calon
+## Ciri tetap A  : log_luas, bilangan_tingkat_atas_tanah, landed, log_luas_lot_landed + skim_kod (pengekodan sasaran skim dalam lipatan, dikira pada fasa pemodelan)
+## Ciri tetap B  : log_luas, bilangan_tingkat_atas_tanah, landed, log_luas_lot + skim_kod
+## Nota: landed ialah fungsi kump_*/jenis_*; semak aliasing dalam OLS (Fasa 6), rujuk PS7_aliasing_laluan_A.csv.
+
+# Laluan A (hedonik) - unit
+log_luas
+bilangan_tingkat_atas_tanah
+landed
+log_luas_lot_landed
+mukim
+kumpulan_jenis
+skim_besar
+
+# Laluan A - lajur dalam fasa4_*.csv
+log_luas
+bilangan_tingkat_atas_tanah
+landed
+log_luas_lot_landed
+mukim_BATU
+mukim_SETAPAK
+kump_Flat.Kos.Rendah
+kump_Kondominium
+kump_Pangsapuri
+skimd_LAIN.LAIN
+
+# Laluan B (ML) - unit
+log_luas
+bilangan_tingkat_atas_tanah
+landed
+log_luas_lot
+mukim
+jenis_bangunan
+skim_besar
+
+# Laluan B - lajur dalam fasa4_*.csv
+log_luas
+bilangan_tingkat_atas_tanah
+landed
+log_luas_lot
+mukim_BATU
+mukim_SETAPAK
+jenis_KONDOMINIUM
+jenis_PANGSAPURI
+jenis_RUMAH.PANGSA.FLAT.KOS.RENDAH
+skimd_LAIN.LAIN

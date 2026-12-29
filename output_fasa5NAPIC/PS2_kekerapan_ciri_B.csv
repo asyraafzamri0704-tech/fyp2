@@ -1,0 +1,46 @@
+ciri,kekerapan_rfe,kepentingan_rfe,kekerapan_en,dipilih_rfe,dipilih_en,status,unit
+mukim_BATU,1,0.01091,1,TRUE,TRUE,Kedua-dua,mukim
+mukim_SETAPAK,1,0.009111,1,TRUE,TRUE,Kedua-dua,mukim
+jenis_KONDOMINIUM,1,0.04765,1,TRUE,TRUE,Kedua-dua,jenis_bangunan
+jenis_PANGSAPURI,1,0.01873,1,TRUE,TRUE,Kedua-dua,jenis_bangunan
+skimd_LAIN.LAIN,1,0.01137,1,TRUE,TRUE,Kedua-dua,skim_besar
+jenis_RUMAH.PANGSA.FLAT.KOS.RENDAH,1,0.05611,0.8,TRUE,TRUE,Kedua-dua,jenis_bangunan
+jenis_RUMAH.SESEBUAH.REKA.BENTUK.PEMAJU,0.6,0.003362,1,FALSE,TRUE,Elastic Net sahaja,jenis_bangunan
+jenis_RUMAH.SESEBUAH.REKA.BENTUK.SENDIRI,0.5,0.003843,1,FALSE,TRUE,Elastic Net sahaja,jenis_bangunan
+mukim_BANDAR.KUALA.LUMPUR,0.9,0.007167,0.5,TRUE,FALSE,RFE sahaja,mukim
+mukim_KUALA.LUMPUR,1,0.008308,0.2,TRUE,FALSE,RFE sahaja,mukim
+mukim_HULU.KELANG,0,0,1,FALSE,TRUE,Elastic Net sahaja,mukim
+mukim_PETALING,1,0.008367,0,TRUE,FALSE,RFE sahaja,mukim
+jenis_RUMAH.PANGSA..FLAT.,1,0.0143,0,TRUE,FALSE,RFE sahaja,jenis_bangunan
+jenis_RUMAH.TERES...TENGAH,1,0.01118,0,TRUE,FALSE,RFE sahaja,jenis_bangunan
+jenis_RUMAH.TERES.MEWAH...TENGAH,0,0,1,FALSE,TRUE,Elastic Net sahaja,jenis_bangunan
+skimd_BANDAR.BARU.WANGSA.MAJU.SEKSYEN.2,0,0,1,FALSE,TRUE,Elastic Net sahaja,skim_besar
+skimd_DESA.PARKCITY..PARK.PLACE.,0,0,1,FALSE,TRUE,Elastic Net sahaja,skim_besar
+skimd_TAMAN.MIDAH,0,0,1,FALSE,TRUE,Elastic Net sahaja,skim_besar
+skimd_TAMAN.TERATAI.MEWAH,0,0,1,FALSE,TRUE,Elastic Net sahaja,skim_besar
+jenis_RUMAH.TERES.KOS.SEDERHANA...TENGAH,0,0,0.9,FALSE,TRUE,Elastic Net sahaja,jenis_bangunan
+skimd_SRI.PENARA,0,0,0.8,FALSE,TRUE,Elastic Net sahaja,skim_besar
+skimd_THE.FORUM,0,0,0.8,FALSE,TRUE,Elastic Net sahaja,skim_besar
+skimd_RESIDENSI.VISTA.HARMONI,0,0,0.7,FALSE,TRUE,Elastic Net sahaja,skim_besar
+skimd_OVERSEAS.UNION.GARDEN,0,0,0.5,FALSE,FALSE,Tiada,skim_besar
+jenis_RUMAH.BERKEMBAR,0,0,0.4,FALSE,FALSE,Tiada,jenis_bangunan
+skimd_PKNS.ULU.KELANG,0,0,0.3,FALSE,FALSE,Tiada,skim_besar
+skimd_TAMAN.ALAM.DAMAI,0,0,0.3,FALSE,FALSE,Tiada,skim_besar
+mukim_AMPANG,0,0,0.1,FALSE,FALSE,Tiada,mukim
+jenis_RUMAH.TERES...HUJUNG,0,0,0.1,FALSE,FALSE,Tiada,jenis_bangunan
+skimd_RESIDENSI.MAPEL.OUG,0,0,0.1,FALSE,FALSE,Tiada,skim_besar
+mukim_LAIN.LAIN,0,0,0,FALSE,FALSE,Tiada,mukim
+jenis_RUMAH.KLUSTER.TERES...TENGAH,0,0,0,FALSE,FALSE,Tiada,jenis_bangunan
+jenis_RUMAH.TERES...TEPI,0,0,0,FALSE,FALSE,Tiada,jenis_bangunan
+jenis_RUMAH.TERES.KOS.RENDAH...TENGAH,0,0,0,FALSE,FALSE,Tiada,jenis_bangunan
+jenis_Teres.Kluster.Town.House..GAB.,0,0,0,FALSE,FALSE,Tiada,jenis_bangunan
+jenis_TOWN.HOUSE,0,0,0,FALSE,FALSE,Tiada,jenis_bangunan
+skimd_BANDAR.BARU.SRI.PETALING,0,0,0,FALSE,FALSE,Tiada,skim_besar
+skimd_BANDAR.TASIK.SELATAN,0,0,0,FALSE,FALSE,Tiada,skim_besar
+skimd_DAMANSARA.HEIGHTS..BUKIT.DAMANSARA.,0,0,0,FALSE,FALSE,Tiada,skim_besar
+skimd_HAPPY.GARDEN,0,0,0,FALSE,FALSE,Tiada,skim_besar
+skimd_PANTAI.HILLPARK.APARTMENT,0,0,0,FALSE,FALSE,Tiada,skim_besar
+skimd_RESIDENSI.CURVO,0,0,0,FALSE,FALSE,Tiada,skim_besar
+skimd_TAMAN.BUKIT.MALURI,0,0,0,FALSE,FALSE,Tiada,skim_besar
+skimd_TAMAN.DESA,0,0,0,FALSE,FALSE,Tiada,skim_besar
+skimd_TAMAN.TUN.DR.ISMAIL,0,0,0,FALSE,FALSE,Tiada,skim_besar

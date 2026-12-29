@@ -1,0 +1,25 @@
+parameter,nilai
+UJI_PANTAS,FALSE
+BIJI_RAWAK,2026
+BIL_POKOK_RF,300
+MIN_NODE_RF,5
+NUM_BENANG,2
+NZV_FREKUENSI,300
+SAIZ_SUBSET,3/5/8/10/12/15/20/25/30/40/50/60/80
+PERATURAN_SAIZ,1se
+AMBANG_KEKAL,0.7
+ALFA_GRID,0.25/0.5/0.75/1
+LAMBDA_PERATURAN,lambda.1se
+SMOOTH_M,10
+BIL_RAWAK,3
+SENSITIVITI_HIERARKI,FALSE
+SENSITIVITI_TANPA_SKIMD,FALSE
+K_lipatan,10
+n_latih,2766
+n_landed_latih,688
+n_strata_latih,2078
+bil_calon_A,36
+bil_calon_B,45
+ciri_tetap_A,"log_luas, bilangan_tingkat_atas_tanah, landed, log_luas_lot_landed, skim_kod"
+ciri_tetap_B,"log_luas, bilangan_tingkat_atas_tanah, landed, log_luas_lot, skim_kod"
+md5_fasa4_latih,81b17403ab490680d14d6a4e42bffe49

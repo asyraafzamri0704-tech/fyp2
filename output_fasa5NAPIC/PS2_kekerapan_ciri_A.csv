@@ -1,0 +1,37 @@
+ciri,kekerapan_rfe,kepentingan_rfe,kekerapan_en,dipilih_rfe,dipilih_en,status,unit
+mukim_BATU,1,0.01363,1,TRUE,TRUE,Kedua-dua,mukim
+mukim_SETAPAK,1,0.01044,1,TRUE,TRUE,Kedua-dua,mukim
+kump_Flat.Kos.Rendah,1,0.06949,1,TRUE,TRUE,Kedua-dua,kumpulan_jenis
+kump_Kondominium,1,0.08257,1,TRUE,TRUE,Kedua-dua,kumpulan_jenis
+skimd_LAIN.LAIN,1,0.0119,1,TRUE,TRUE,Kedua-dua,skim_besar
+kump_Pangsapuri,1,0.02268,0.8,TRUE,TRUE,Kedua-dua,kumpulan_jenis
+mukim_BANDAR.KUALA.LUMPUR,1,0.009229,0.2,TRUE,FALSE,RFE sahaja,mukim
+mukim_KUALA.LUMPUR,1,0.009478,0.2,TRUE,FALSE,RFE sahaja,mukim
+mukim_HULU.KELANG,0,0,1,FALSE,TRUE,Elastic Net sahaja,mukim
+mukim_PETALING,1,0.009641,0,TRUE,FALSE,RFE sahaja,mukim
+kump_Flat,1,0.01782,0,TRUE,FALSE,RFE sahaja,kumpulan_jenis
+kump_Rumah.Sesebuah.Berkembar,1,0.02792,0,TRUE,FALSE,RFE sahaja,kumpulan_jenis
+kump_Teres.Kluster.Town.House,1,0.03982,0,TRUE,FALSE,RFE sahaja,kumpulan_jenis
+skimd_BANDAR.BARU.WANGSA.MAJU.SEKSYEN.2,0,0,1,FALSE,TRUE,Elastic Net sahaja,skim_besar
+skimd_DESA.PARKCITY..PARK.PLACE.,0,0,1,FALSE,TRUE,Elastic Net sahaja,skim_besar
+skimd_TAMAN.MIDAH,0,0,1,FALSE,TRUE,Elastic Net sahaja,skim_besar
+skimd_TAMAN.TERATAI.MEWAH,0,0,1,FALSE,TRUE,Elastic Net sahaja,skim_besar
+kump_Teres.Mewah,0,0,0.9,FALSE,TRUE,Elastic Net sahaja,kumpulan_jenis
+skimd_SRI.PENARA,0,0,0.7,FALSE,TRUE,Elastic Net sahaja,skim_besar
+skimd_OVERSEAS.UNION.GARDEN,0,0,0.6,FALSE,FALSE,Tiada,skim_besar
+skimd_RESIDENSI.VISTA.HARMONI,0,0,0.6,FALSE,FALSE,Tiada,skim_besar
+skimd_THE.FORUM,0,0,0.3,FALSE,FALSE,Tiada,skim_besar
+skimd_PKNS.ULU.KELANG,0,0,0.1,FALSE,FALSE,Tiada,skim_besar
+skimd_TAMAN.ALAM.DAMAI,0,0,0.1,FALSE,FALSE,Tiada,skim_besar
+mukim_AMPANG,0,0,0,FALSE,FALSE,Tiada,mukim
+mukim_LAIN.LAIN,0,0,0,FALSE,FALSE,Tiada,mukim
+skimd_BANDAR.BARU.SRI.PETALING,0,0,0,FALSE,FALSE,Tiada,skim_besar
+skimd_BANDAR.TASIK.SELATAN,0,0,0,FALSE,FALSE,Tiada,skim_besar
+skimd_DAMANSARA.HEIGHTS..BUKIT.DAMANSARA.,0,0,0,FALSE,FALSE,Tiada,skim_besar
+skimd_HAPPY.GARDEN,0,0,0,FALSE,FALSE,Tiada,skim_besar
+skimd_PANTAI.HILLPARK.APARTMENT,0,0,0,FALSE,FALSE,Tiada,skim_besar
+skimd_RESIDENSI.CURVO,0,0,0,FALSE,FALSE,Tiada,skim_besar
+skimd_RESIDENSI.MAPEL.OUG,0,0,0,FALSE,FALSE,Tiada,skim_besar
+skimd_TAMAN.BUKIT.MALURI,0,0,0,FALSE,FALSE,Tiada,skim_besar
+skimd_TAMAN.DESA,0,0,0,FALSE,FALSE,Tiada,skim_besar
+skimd_TAMAN.TUN.DR.ISMAIL,0,0,0,FALSE,FALSE,Tiada,skim_besar

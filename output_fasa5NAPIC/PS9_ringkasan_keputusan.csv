@@ -1,0 +1,3 @@
+laluan,bil_calon,saiz_rfe_dipilih,bil_rfe,bil_en,bil_kesatuan,bil_persilangan,jaccard_rfe_en,rmse_rf_penuh,rmse_rf_rfe,rmse_rf_rawak,rmse_en,petunjuk_ketepatan
+A,36,12,12,13,19,6,0.316,0.3414,0.3143,0.3383,0.3526,RF terpilih setara RF penuh (dalam 1 SE)
+B,45,12,11,18,23,6,0.261,0.3225,0.3138,0.3286,0.3447,RF terpilih setara RF penuh (dalam 1 SE)

@@ -1,0 +1,5 @@
+set,RMSE,SE
+RF: semua 45 calon,0.32251,0.0058
+RF: 12 ciri RFE (saiz dipilih),0.31381,0.00626
+RF: 12 ciri rawak (purata 3 cabutan),0.32856,0.00657
+Elastic Net: semua calon (berpenalti),0.34469,0.00596
