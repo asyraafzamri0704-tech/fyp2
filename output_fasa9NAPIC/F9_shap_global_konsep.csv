@@ -1,0 +1,13 @@
+model,laluan,model_label,konsep,purata_abs_shap,peratus_jumlah
+OLS_interaksi_WLS,Laluan A,OLS_interaksi_WLS (Laluan A),Luas bangunan,0.82166,39.42461
+OLS_interaksi_WLS,Laluan A,OLS_interaksi_WLS (Laluan A),Luas tanah,0.66427,31.87257
+OLS_interaksi_WLS,Laluan A,OLS_interaksi_WLS (Laluan A),Bil. tingkat,0.1135,5.44566
+OLS_interaksi_WLS,Laluan A,OLS_interaksi_WLS (Laluan A),Jenis hartanah,0.33323,15.98891
+OLS_interaksi_WLS,Laluan A,OLS_interaksi_WLS (Laluan A),Lokasi,0.15148,7.26825
+OLS_interaksi_WLS,Laluan A,OLS_interaksi_WLS (Laluan A),Lain-lain,0,0
+XGB_semua,Laluan B,XGB_semua (Laluan B),Luas bangunan,0.25484,31.51424
+XGB_semua,Laluan B,XGB_semua (Laluan B),Luas tanah,0.18465,22.83479
+XGB_semua,Laluan B,XGB_semua (Laluan B),Bil. tingkat,0.099,12.24215
+XGB_semua,Laluan B,XGB_semua (Laluan B),Jenis hartanah,0.1055,13.04672
+XGB_semua,Laluan B,XGB_semua (Laluan B),Lokasi,0.16466,20.36209
+XGB_semua,Laluan B,XGB_semua (Laluan B),Lain-lain,0,0

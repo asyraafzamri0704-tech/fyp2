@@ -1,0 +1,6 @@
+model_A,model_B,konsep,korelasi,korelasi_pangkat
+OLS_interaksi_WLS,XGB_semua,Bil. tingkat,0.773,0.5622
+OLS_interaksi_WLS,XGB_semua,Jenis hartanah,0.5398,0.765
+OLS_interaksi_WLS,XGB_semua,Lokasi,0.8423,0.9175
+OLS_interaksi_WLS,XGB_semua,Luas bangunan,0.0399,0.3115
+OLS_interaksi_WLS,XGB_semua,Luas tanah,0.5608,0.5246

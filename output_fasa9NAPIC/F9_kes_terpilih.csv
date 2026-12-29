@@ -1,0 +1,6 @@
+kes,baris,huraian,id_baris,kumpulan,harga_sebenar,harga_ramalan,ralat_peratus
+1,216,Ralat median,1869,Kondominium,1650000,2007295.388,21.654
+2,143,Terlebih ramal terbesar,1341,Kondominium,100000,406728.206,306.728
+3,399,Kurang ramal terbesar,3436,Kondominium,7500000,3006329.368,-59.916
+4,149,Tipikal: Kondominium,1374,Kondominium,781000,703286.946,-9.95
+5,386,Tipikal: Pangsapuri,3341,Pangsapuri,450000,398036.875,-11.547

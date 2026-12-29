@@ -1,0 +1,24 @@
+aras,n,laluan_A,laluan_B,konsep,pembolehubah
+Flat,23,-0.2184,-0.139,Jenis hartanah,kumpulan_jenis
+Flat Kos Rendah,30,-0.2988,-0.2465,Jenis hartanah,kumpulan_jenis
+Kondominium,172,-0.1024,0.0866,Jenis hartanah,kumpulan_jenis
+Pangsapuri,77,-0.2482,-0.0664,Jenis hartanah,kumpulan_jenis
+Rumah Sesebuah/Berkembar,25,0.898,0.1452,Jenis hartanah,kumpulan_jenis
+Teres Mewah,5,1.3555,0.284,Jenis hartanah,kumpulan_jenis
+Teres/Kluster/Town House,68,0.7845,0.081,Jenis hartanah,kumpulan_jenis
+Flat,23,-0.3291,-0.2012,Luas tanah,kumpulan_jenis
+Flat Kos Rendah,30,-0.3291,-0.2951,Luas tanah,kumpulan_jenis
+Kondominium,172,-0.3291,0.0887,Luas tanah,kumpulan_jenis
+Pangsapuri,77,-0.3291,-0.1095,Luas tanah,kumpulan_jenis
+Rumah Sesebuah/Berkembar,25,2.0386,0.595,Luas tanah,kumpulan_jenis
+Teres Mewah,5,1.6951,0.2652,Luas tanah,kumpulan_jenis
+Teres/Kluster/Town House,68,1.5717,0.1232,Luas tanah,kumpulan_jenis
+AMPANG,11,-0.0291,-0.0406,Lokasi,mukim
+BANDAR KUALA LUMPUR,48,0.0545,0.0989,Lokasi,mukim
+BATU,98,0.0641,0.1816,Lokasi,mukim
+CHERAS,3,-0.6272,-0.3026,Lokasi,mukim
+HULU KELANG,3,-0.1325,-0.1589,Lokasi,mukim
+KUALA LUMPUR,80,0.1205,0.1305,Lokasi,mukim
+PEKAN SG. PENCALA,1,-0.2689,-0.1666,Lokasi,mukim
+PETALING,81,-0.0592,-0.0396,Lokasi,mukim
+SETAPAK,75,-0.052,-0.0616,Lokasi,mukim

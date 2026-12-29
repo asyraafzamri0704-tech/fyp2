@@ -1,0 +1,26 @@
+kes,model,pemain,label_pemain,shap_ln,peratus,nilai
+1,XGB_semua,lokasi,Lokasi (mukim + skim),0.5817,78.9035,BANDAR KUALA LUMPUR / DUA RESIDENCY
+1,XGB_semua,jenis_hartanah,Jenis hartanah,0.0776,8.0699,Kondominium
+1,XGB_semua,luas_bangunan,Luas bangunan (ln),0.4224,52.5668,192 m persegi
+1,XGB_semua,bil_tingkat,Bil. tingkat,-0.0698,-6.7426,23
+1,XGB_semua,luas_tanah,Luas tanah (ln),0.1839,20.1951,192 m persegi
+2,XGB_semua,lokasi,Lokasi (mukim + skim),-0.125,-11.7518,BANDAR KUALA LUMPUR / SRI MUTIARA CONDOMINIUM
+2,XGB_semua,jenis_hartanah,Jenis hartanah,0.1139,12.0606,Kondominium
+2,XGB_semua,luas_bangunan,Luas bangunan (ln),-0.2346,-20.9088,81 m persegi
+2,XGB_semua,bil_tingkat,Bil. tingkat,-0.0095,-0.9491,10
+2,XGB_semua,luas_tanah,Luas tanah (ln),-0.1453,-13.5229,81 m persegi
+3,XGB_semua,lokasi,Lokasi (mukim + skim),0.041,4.1865,KUALA LUMPUR / SERAI BUKIT BANDARAYA
+3,XGB_semua,jenis_hartanah,Jenis hartanah,0.0854,8.9141,Kondominium
+3,XGB_semua,luas_bangunan,Luas bangunan (ln),1.0018,172.3113,445 m persegi
+3,XGB_semua,bil_tingkat,Bil. tingkat,-0.0594,-5.7698,21
+3,XGB_semua,luas_tanah,Luas tanah (ln),0.531,70.0698,445 m persegi
+4,XGB_semua,lokasi,Lokasi (mukim + skim),-0.1069,-10.1418,SETAPAK / SUNWAY ARTESSA RESIDENCES
+4,XGB_semua,jenis_hartanah,Jenis hartanah,0.0921,9.6428,Kondominium
+4,XGB_semua,luas_bangunan,Luas bangunan (ln),-0.0784,-7.5377,102 m persegi
+4,XGB_semua,bil_tingkat,Bil. tingkat,0.2584,29.4901,45
+4,XGB_semua,luas_tanah,Luas tanah (ln),-0.0181,-1.7946,102 m persegi
+5,XGB_semua,lokasi,Lokasi (mukim + skim),-0.1283,-12.0448,KUALA LUMPUR / VISTA ANGKASA APARTMENT
+5,XGB_semua,jenis_hartanah,Jenis hartanah,-0.0599,-5.8181,Pangsapuri
+5,XGB_semua,luas_bangunan,Luas bangunan (ln),-0.1117,-10.5722,98 m persegi
+5,XGB_semua,bil_tingkat,Bil. tingkat,-0.0653,-6.3259,17
+5,XGB_semua,luas_tanah,Luas tanah (ln),-0.0482,-4.7085,98 m persegi

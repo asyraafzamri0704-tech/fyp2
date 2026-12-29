@@ -1,0 +1,10 @@
+pemain,label_pemain,konsep
+lokasi,Lokasi (mukim + skim),Lokasi
+mukim,Mukim,Lokasi
+skim_besar,Skim (dummy besar),Lokasi
+skim_kod,Skim (pengekodan sasaran),Lokasi
+jenis_hartanah,Jenis hartanah,Jenis hartanah
+luas_bangunan,Luas bangunan (ln),Luas bangunan
+bil_tingkat,Bil. tingkat,Bil. tingkat
+luas_tanah,Luas tanah (ln),Luas tanah
+lain_lain,Lain-lain,Lain-lain

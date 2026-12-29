@@ -1,0 +1,12 @@
+Semakan SHAP (OLS_interaksi_WLS, 30 cerapan): tepat lawan linear = 1.83e-15; MC (150 permutasi) korelasi = 1.0000, beza maksimum = 0.00000
+Ujian interaksi: shap_tepat lawan brute-force = 8.88e-16; MC lawan tepat = 0.113
+Kejumlahan SHAP OLS_interaksi_WLS: beza maksimum = 7.11e-15
+Kejumlahan SHAP XGB_semua: beza maksimum = 0.00e+00
+Terbaik Laluan A: OLS_interaksi_WLS
+Terbaik Laluan B: XGB_semua
+Pemain model A: lokasi, jenis_hartanah, luas_bangunan, bil_tingkat, luas_tanah
+Pemain model B: lokasi, jenis_hartanah, luas_bangunan, bil_tingkat, luas_tanah
+Set penerangan: uji
+KUMPUL_LOKASI: TRUE
+TEMPATAN_TEPAT: TRUE
+NSIM_GLOBAL = 40, NSIM_LOKAL = 300, N_LATAR = 150, cerapan = 400, biji = 2026
