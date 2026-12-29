@@ -1,0 +1,11 @@
+konfigurasi,konsep,korelasi,korelasi_pangkat
+Jenis hartanah + Bil. tingkat,Lokasi,0.8427,0.9157
+Jenis hartanah + Bil. tingkat,Luas bangunan,0.0367,0.3086
+Jenis hartanah + Bil. tingkat,Luas tanah,0.5541,0.5229
+Jenis hartanah + Bil. tingkat,Struktur bangunan,0.5806,0.754
+Jenis hartanah + Bil. tingkat,Jenis hartanah + Bil. tingkat (jumlah daripada lima pemain),0.5802,0.7536
+Luas bangunan + Luas tanah,Lokasi,0.8424,0.9156
+Luas bangunan + Luas tanah,Jenis hartanah,0.519,0.7461
+Luas bangunan + Luas tanah,Bil. tingkat,0.7728,0.5662
+Luas bangunan + Luas tanah,Saiz (bangunan + tanah),0.7922,0.7744
+Luas bangunan + Luas tanah,Luas bangunan + Luas tanah (jumlah daripada lima pemain),0.7939,0.7752

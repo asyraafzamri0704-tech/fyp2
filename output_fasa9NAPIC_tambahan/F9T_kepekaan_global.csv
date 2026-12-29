@@ -1,0 +1,17 @@
+konfigurasi,model,laluan,konsep,purata_abs_shap,peratus_jumlah
+Jenis hartanah + Bil. tingkat,OLS_interaksi_WLS,Laluan A,Lokasi,0.15148,7.68976
+Jenis hartanah + Bil. tingkat,OLS_interaksi_WLS,Laluan A,Luas bangunan,0.82166,41.71098
+Jenis hartanah + Bil. tingkat,OLS_interaksi_WLS,Laluan A,Luas tanah,0.66427,33.72097
+Jenis hartanah + Bil. tingkat,OLS_interaksi_WLS,Laluan A,Struktur bangunan,0.33249,16.87829
+Jenis hartanah + Bil. tingkat,XGB_semua,Laluan B,Lokasi,0.17083,21.76842
+Jenis hartanah + Bil. tingkat,XGB_semua,Laluan B,Luas bangunan,0.26051,33.19542
+Jenis hartanah + Bil. tingkat,XGB_semua,Laluan B,Luas tanah,0.18269,23.27934
+Jenis hartanah + Bil. tingkat,XGB_semua,Laluan B,Struktur bangunan,0.17074,21.75682
+Luas bangunan + Luas tanah,OLS_interaksi_WLS,Laluan A,Lokasi,0.15148,15.04268
+Luas bangunan + Luas tanah,OLS_interaksi_WLS,Laluan A,Jenis hartanah,0.33323,33.09132
+Luas bangunan + Luas tanah,OLS_interaksi_WLS,Laluan A,Bil. tingkat,0.1135,11.27056
+Luas bangunan + Luas tanah,OLS_interaksi_WLS,Laluan A,Saiz (bangunan + tanah),0.4088,40.59544
+Luas bangunan + Luas tanah,XGB_semua,Laluan B,Lokasi,0.17052,21.1514
+Luas bangunan + Luas tanah,XGB_semua,Laluan B,Jenis hartanah,0.10354,12.84268
+Luas bangunan + Luas tanah,XGB_semua,Laluan B,Bil. tingkat,0.10127,12.56176
+Luas bangunan + Luas tanah,XGB_semua,Laluan B,Saiz (bangunan + tanah),0.43086,53.44415

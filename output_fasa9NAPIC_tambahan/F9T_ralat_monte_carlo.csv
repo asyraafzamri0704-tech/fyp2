@@ -1,0 +1,6 @@
+pemain,label_pemain,purata_abs_tepat,purata_abs_mc,peratus_tepat,peratus_mc,korelasi,purata_beza_mutlak,maks_beza_mutlak
+lokasi,Lokasi (mukim + skim),0.17136,0.16466,20.97055,20.36209,0.9984,0.04636,0.09427
+jenis_hartanah,Jenis hartanah,0.10212,0.1055,12.49719,13.04672,0.99628,0.01078,0.04794
+luas_bangunan,Luas bangunan (ln),0.26054,0.25484,31.88403,31.51424,0.9994,0.02795,0.07871
+bil_tingkat,Bil. tingkat,0.1001,0.099,12.24933,12.24215,0.99629,0.01575,0.0449
+luas_tanah,Luas tanah (ln),0.18303,0.18465,22.3989,22.83479,0.99854,0.02248,0.0728

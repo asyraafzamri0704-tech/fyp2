@@ -1,0 +1,9 @@
+label_pemain,model_label,kategori,n,purata_shap,purata_abs_shap,spearman_nilai_shap
+Bil. tingkat,OLS_interaksi_WLS (Laluan A),Landed,98,-0.09137,0.09971,1
+Bil. tingkat,OLS_interaksi_WLS (Laluan A),Strata,302,0.03058,0.11797,1
+Bil. tingkat,XGB_semua (Laluan B),Landed,98,0.02056,0.06663,0.81985
+Bil. tingkat,XGB_semua (Laluan B),Strata,302,0.0148,0.11096,0.71957
+Luas tanah (ln),OLS_interaksi_WLS (Laluan A),Landed,98,1.69707,1.69707,1
+Luas tanah (ln),OLS_interaksi_WLS (Laluan A),Strata,302,-0.32912,0.32912,NA
+Luas tanah (ln),XGB_semua (Laluan B),Landed,98,0.22529,0.26377,0.96884
+Luas tanah (ln),XGB_semua (Laluan B),Strata,302,-0.04281,0.15683,0.98712

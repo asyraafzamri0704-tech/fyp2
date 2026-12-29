@@ -1,0 +1,6 @@
+pemain,label_pemain,purata_abs_tepat,peratus_tepat
+lokasi,Lokasi (mukim + skim),0.17136,20.97055
+jenis_hartanah,Jenis hartanah,0.10212,12.49719
+luas_bangunan,Luas bangunan (ln),0.26054,31.88403
+bil_tingkat,Bil. tingkat,0.1001,12.24933
+luas_tanah,Luas tanah (ln),0.18303,22.3989
