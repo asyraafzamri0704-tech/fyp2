@@ -1,0 +1,7 @@
+pemboleh_ubah,kaedah,bawah,atas,n_latih_luar,peratus_latih,n_uji_luar,peratus_uji
+log_harga,Tukey IQR pada skala log,10.98701971530414,15.652836198739355,55,1.99,5,0.72
+log_harga,Boxplot terlaras (medcouple),11.845712077326352,16.806647602315323,48,1.74,10,1.45
+log_luas,Tukey IQR pada skala log,3.4584411479909973,6.018542286388614,57,2.06,6,0.87
+log_luas,Boxplot terlaras (medcouple),3.77210883692683,6.351477511232751,33,1.19,3,0.43
+log_luas_lot,Tukey IQR pada skala log,3.4437452161611484,6.043999593855681,122,4.41,22,3.18
+log_luas_lot,Boxplot terlaras (medcouple),3.81388623149558,6.463795820909137,74,2.68,11,1.59
