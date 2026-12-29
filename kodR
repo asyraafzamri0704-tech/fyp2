@@ -1,0 +1,1719 @@
+# ==============================================================================
+# PROJEK PENYELIDIKAN TAHUN AKHIR (STQS3991 / STQS4993)
+# TAJUK : RAMALAN HARGA PERUMAHAN DI KUALA LUMPUR
+# SKRIP : FASA 2 - PRA-PEMPROSESAN
+#         ALIRAN: bersihkan -> kumpulan 7 jenis -> ONE-HOT PENUH (tanpa gabungan aras)
+#
+# Keluaran utama (folder output_kumpulan):
+#   (1) Dataset berlabel + id_kumpulan (untuk EDA dan pembahagian latih/uji, Fasa 3)
+#   (2) One-hot PENUH: label + id_kumpulan + tarikh + berangka + semua dummy (semua aras)
+#
+# Penggabungan aras jarang (mukim, skim, dan lain-lain) TIDAK dibuat di sini.
+# Ia dinilai pada Fasa 3/4 berdasarkan set latihan sahaja. One-hot penuh ialah
+# salinan kemudahan; model akhir sebaiknya dikodkan semula daripada label dalam
+# resepi yang dipasang pada set latihan (Fasa 4 dan seterusnya).
+#
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 0. TETAPAN UTAMA
+# ------------------------------------------------------------------------------
+# Letakkan fail data dalam folder kerja (getwd()) atau ubah nama di bawah.
+FAIL_MASUK        <- "Data Napic.xlsx"
+TAHUN_PENILAIAN   <- 2026
+BUANG_OUTLIER_IQR <- FALSE
+HAPUS_PENDUA      <- FALSE
+FOLDER_OUTPUT     <- "output_kumpulan"
+
+# ------------------------------------------------------------------------------
+# 1. PUSTAKA
+# ------------------------------------------------------------------------------
+pakej <- c("readxl", "tidyverse", "janitor", "scales")
+baru  <- pakej[!(pakej %in% rownames(installed.packages()))]
+if (length(baru) > 0) install.packages(baru)
+invisible(lapply(pakej, library, character.only = TRUE))
+dir.create(FOLDER_OUTPUT, showWarnings = FALSE)
+
+if (!file.exists(FAIL_MASUK)) {
+  stop("Fail '", FAIL_MASUK, "' tidak ditemui dalam folder kerja: ", getwd(),
+       "\nLetakkan fail data di situ atau ubah FAIL_MASUK.", call. = FALSE)
+}
+
+# Penulis CSV yang selamat: jika fail asal tidak boleh ditulis (cth. sedang
+# dibuka dalam Excel atau dikunci oleh OneDrive/antivirus), simpan dengan akhiran
+# masa dan beri amaran, bukannya menghentikan seluruh skrip.
+tulis_csv <- function(x, fail) {
+  ok <- tryCatch({ readr::write_csv(x, fail); TRUE }, error = function(e) FALSE)
+  if (!ok) {
+    alt <- sub("\\.csv$", paste0("_", format(Sys.time(), "%H%M%S"), ".csv"), fail)
+    warning("Gagal menulis '", fail, "'. Fail disimpan sebagai '", alt,
+            "'. Tutup fail asal (cth. dalam Excel) jika mahu menimpanya.")
+    readr::write_csv(x, alt)
+  }
+  invisible(NULL)
+}
+
+# Log bilangan baris. force(d) wajib: tanpa itu, penilaian malas magrittr
+# menyebabkan hanya langkah terakhir dalam satu rantaian paip direkod.
+log_baris <- tibble(langkah = character(), n = integer())
+catat <- function(d, nama) {
+  force(d)
+  log_baris <<- add_row(log_baris, langkah = nama, n = nrow(d))
+  d
+}
+
+# ------------------------------------------------------------------------------
+# 2. IMPORT
+# ------------------------------------------------------------------------------
+df_raw <- read_excel(FAIL_MASUK)
+cat("Dimensi data mentah:", dim(df_raw), "\n")
+glimpse(df_raw)
+
+# ------------------------------------------------------------------------------
+# 3. PEMBERSIHAN NAMA LAJUR & TEKS
+# ------------------------------------------------------------------------------
+df_scrubbed <- df_raw %>%
+  clean_names() %>%
+  mutate(across(where(is.character), str_squish)) %>%
+  mutate(
+    daerah                       = str_to_upper(daerah),
+    mukim                        = str_to_upper(mukim),
+    kegunaan_harta_tanah         = str_to_upper(kegunaan_harta_tanah),
+    jenis_bangunan_jenis_tanaman = str_to_upper(jenis_bangunan_jenis_tanaman),
+    skim                         = str_to_upper(skim)
+  )
+
+# ------------------------------------------------------------------------------
+# 4. PENUKARAN FORMAT
+# ------------------------------------------------------------------------------
+syer_kepada_nisbah <- function(x) {
+  x <- as.character(x)
+  if (is.na(x) || x == "") return(NA_real_)
+  bhg <- suppressWarnings(as.numeric(str_split(x, "/", simplify = TRUE)))
+  if (length(bhg) == 1) return(bhg)
+  if (length(bhg) == 2 && !is.na(bhg[2]) && bhg[2] != 0) return(bhg[1] / bhg[2])
+  NA_real_
+}
+
+tukar_tarikh <- function(x) {
+  if (inherits(x, c("Date", "POSIXct"))) return(as.Date(x))
+  if (is.numeric(x)) return(as.Date(x, origin = "1899-12-30"))
+  dmy(x)
+}
+
+df_transformed <- df_scrubbed %>%
+  mutate(
+    tarikh_penilaian = tukar_tarikh(tarikh_penilaian),
+    tahun_penilaian  = year(tarikh_penilaian),
+    bulan_penilaian  = month(tarikh_penilaian, label = TRUE, abbr = TRUE),
+    suku_tahun       = quarter(tarikh_penilaian),
+    syer_ratio       = map_dbl(syer, syer_kepada_nisbah),
+    luas_lot                    = as.numeric(luas_lot),
+    luas_lot_bangunan           = as.numeric(luas_lot_bangunan),
+    bilangan_tingkat_atas_tanah = as.numeric(bilangan_tingkat_atas_tanah),
+    harga_balasan               = as.numeric(harga_balasan)
+  )
+cat("Tarikh gagal ditukar (NA):", sum(is.na(df_transformed[["tarikh_penilaian"]])), "\n")
+
+# ------------------------------------------------------------------------------
+# 5. PENAPISAN DOMAIN
+# ------------------------------------------------------------------------------
+# distinct(across(-bil)) menggugurkan baris yang sama pada SEMUA lajur (termasuk
+# tarikh_penilaian dan luas_lot). Baris yang sama pada enam lajur kunci tetapi
+# berbeza tarikh TIDAK digugurkan di sini; ia dinilai pada Fasa 2.1.
+df_filtered <- df_transformed %>%
+  catat("Mentah") %>%
+  filter(tahun_penilaian == TAHUN_PENILAIAN)  %>% catat("Tahun penilaian") %>%
+  filter(kegunaan_harta_tanah == "KEDIAMAN")  %>% catat("Kediaman") %>%
+  filter(syer_ratio == 1.0)                   %>% catat("Pemilikan penuh (syer = 1)") %>%
+  distinct(across(-bil), .keep_all = TRUE)    %>% catat("Selepas buang pendua (tanpa 'bil')")
+
+cat("Baris selepas penapisan domain:", nrow(df_filtered), "\n")
+
+# 5b. Semakan unit luas (wajib sebelum lajur dibuang)
+cat("\nTaburan unit_luas:\n"); print(count(df_filtered, unit_luas))
+if (n_distinct(df_filtered[["unit_luas"]]) > 1) {
+  stop("unit_luas lebih daripada satu. Seragamkan luas ke satu unit (cth. m2) dahulu.")
+}
+
+# ------------------------------------------------------------------------------
+# 6. PEMBUANGAN LAJUR REDUNDAN
+# ------------------------------------------------------------------------------
+df_selected <- df_filtered %>%
+  select(-bil, -daerah, -unit_luas, -kegunaan_harta_tanah, -syer)
+
+# ------------------------------------------------------------------------------
+# 7. NILAI TIDAK SAH, NA & PENCILAN
+# ------------------------------------------------------------------------------
+df_valid <- df_selected %>%
+  filter(!is.na(harga_balasan) & harga_balasan > 0,
+         !is.na(luas_lot_bangunan) & luas_lot_bangunan > 0) %>%
+  catat("Harga & luas bangunan sah (> 0)")
+
+# Semakan luas_lot (TIDAK menapis baris: menapis akan mengubah id_baris Fasa 2.1).
+# Jika semakan ini gagal, selesaikan data dahulu dan semak semula id_baris
+# dalam ALASAN_GUGUR (Fasa 2.1).
+if (anyNA(df_valid[["luas_lot"]]) || any(df_valid[["luas_lot"]] <= 0)) {
+  print(df_valid %>% filter(is.na(luas_lot) | luas_lot <= 0) %>%
+          select(mukim, skim, luas_lot, luas_lot_bangunan, harga_balasan))
+  stop("luas_lot mengandungi NA atau nilai tidak positif. Semak baris di atas ",
+       "sebelum meneruskan (jangan tapis baris tanpa mengemas kini id_baris Fasa 2.1).",
+       call. = FALSE)
+}
+
+kunci_kategori <- c("mukim", "skim", "jenis_bangunan_jenis_tanaman",
+                    "bilangan_tingkat_atas_tanah")
+cat("\nBilangan NA pada lajur utama:\n")
+print(df_valid %>% summarise(across(all_of(kunci_kategori), ~ sum(is.na(.x)))))
+df_valid <- df_valid %>%
+  filter(if_all(all_of(kunci_kategori), ~ !is.na(.x))) %>%
+  catat("Tiada NA pada mukim/skim/jenis/tingkat")
+
+calc_iqr_limits <- function(x) {
+  q1 <- quantile(x, 0.25, na.rm = TRUE); q3 <- quantile(x, 0.75, na.rm = TRUE)
+  iqr <- q3 - q1
+  c(lower = unname(q1 - 1.5 * iqr), upper = unname(q3 + 1.5 * iqr))
+}
+had_harga <- calc_iqr_limits(df_valid[["harga_balasan"]])
+df_tanpa_outlier <- df_valid %>%
+  filter(harga_balasan >= had_harga["lower"], harga_balasan <= had_harga["upper"])
+cat("Pencilan harga (IQR) dikesan:", nrow(df_valid) - nrow(df_tanpa_outlier),
+    "daripada", nrow(df_valid), "baris\n")
+
+df_valid <- df_valid %>% mutate(harga_per_unit_luas = harga_balasan / luas_lot_bangunan)
+had_ppu <- calc_iqr_limits(df_valid[["harga_per_unit_luas"]])
+cat("Bendera harga per unit luas di luar had IQR:",
+    sum(df_valid[["harga_per_unit_luas"]] < had_ppu["lower"] |
+          df_valid[["harga_per_unit_luas"]] > had_ppu["upper"]), "baris (untuk semakan)\n")
+
+df_analisis <- if (BUANG_OUTLIER_IQR) df_tanpa_outlier else df_valid
+df_analisis <- catat(df_analisis,
+                     if (BUANG_OUTLIER_IQR) "Selepas buang pencilan IQR" else "Pencilan dikekalkan")
+
+# ------------------------------------------------------------------------------
+# 8. PEMILIHAN FAKTOR MUKTAMAD
+# ------------------------------------------------------------------------------
+# luas_lot ialah keluasan lot (tanah bagi hartanah bertanah). tarikh_penilaian
+# dibawa SEMATA-MATA untuk audit dan semakan pendua; ia bukan peramal.
+df_final <- df_analisis %>%
+  select(mukim, skim, luas_lot_bangunan, luas_lot, bilangan_tingkat_atas_tanah,
+         jenis_bangunan_jenis_tanaman, harga_balasan, tarikh_penilaian)
+
+# 8b. Semakan baris yang sama pada 6 lajur kunci. distinct() di atas sudah membuang
+# baris yang sama pada SEMUA lajur (kecuali 'bil'), jadi baris di sini berbeza pada
+# sekurang-kurangnya satu lajur lain (tarikh atau luas_lot). Sama ada ia rekod
+# berulang atau transaksi sebenar perlu dinilai daripada laporan ini.
+kunci6 <- c("mukim", "skim", "luas_lot_bangunan", "bilangan_tingkat_atas_tanah",
+            "jenis_bangunan_jenis_tanaman", "harga_balasan")
+
+kumpulan_sama <- df_analisis %>%
+  group_by(across(all_of(kunci6))) %>%
+  mutate(saiz_kumpulan = n()) %>%
+  ungroup() %>%
+  filter(saiz_kumpulan > 1) %>%
+  arrange(across(all_of(kunci6)))
+
+semak_kumpulan <- kumpulan_sama %>%
+  group_by(across(all_of(kunci6))) %>%
+  summarise(bil_baris = n(),
+            tarikh_unik = n_distinct(tarikh_penilaian),
+            luas_lot_unik = n_distinct(luas_lot),
+            .groups = "drop")
+
+ringkasan_sama <- tibble(
+  bil_baris_dalam_kumpulan_sama = nrow(kumpulan_sama),
+  bil_kumpulan = nrow(semak_kumpulan),
+  bil_baris_lebihan = nrow(kumpulan_sama) - nrow(semak_kumpulan),
+  kumpulan_tarikh_berbeza = sum(semak_kumpulan[["tarikh_unik"]] > 1),
+  kumpulan_semua_tarikh_berbeza = sum(semak_kumpulan[["tarikh_unik"]] == semak_kumpulan[["bil_baris"]]),
+  kumpulan_luas_lot_berbeza = sum(semak_kumpulan[["luas_lot_unik"]] > 1)
+)
+cat("\nSemakan baris yang sama pada 6 lajur kunci:\n")
+print(as.data.frame(ringkasan_sama), row.names = FALSE)
+tulis_csv(kumpulan_sama, file.path(FOLDER_OUTPUT, "kumpulan_sama_6_lajur.csv"))
+tulis_csv(ringkasan_sama, file.path(FOLDER_OUTPUT, "ringkasan_kumpulan_sama.csv"))
+
+if (HAPUS_PENDUA) {
+  bil_asal <- nrow(df_final)
+  # Nyahdua pada 6 lajur kunci sahaja (luas_lot dan tarikh bukan sebahagian kunci)
+  df_final <- distinct(df_final, across(all_of(kunci6)), .keep_all = TRUE)
+  cat("Baris pendua dibuang:", bil_asal - nrow(df_final), "\n")
+  df_final <- catat(df_final, "Selepas buang pendua 6 lajur")
+} else {
+  cat("Baris pendua pada 6 lajur (dikekalkan):",
+      sum(duplicated(df_final[, kunci6])), "\n")
+}
+
+# Pengecam kumpulan untuk pembahagian sedar kumpulan (Fasa 3): baris yang sama
+# pada 6 lajur kunci berkongsi id yang sama, supaya kekal dalam set latihan atau
+# set uji yang sama. BUKAN peramal; jangan masukkan ke dalam model.
+df_final <- df_final %>%
+  mutate(id_kumpulan = paste(mukim, skim, luas_lot_bangunan, bilangan_tingkat_atas_tanah,
+                             jenis_bangunan_jenis_tanaman, harga_balasan, sep = "|"))
+
+# ------------------------------------------------------------------------------
+# 9. PENGELOMPOKAN KEPADA 7 KUMPULAN JENIS BANGUNAN
+# ------------------------------------------------------------------------------
+aturan_kumpulan <- c("Kondominium", "Teres/Kluster/Town House", "Pangsapuri",
+                     "Flat Kos Rendah", "Flat", "Rumah Sesebuah/Berkembar",
+                     "Teres Mewah")
+
+df_final <- df_final %>%
+  mutate(kumpulan_jenis = case_when(
+    str_detect(jenis_bangunan_jenis_tanaman, "KOS RENDAH") &
+      str_detect(jenis_bangunan_jenis_tanaman, "PANGSA|FLAT") ~ "Flat Kos Rendah",
+    str_detect(jenis_bangunan_jenis_tanaman, "RUMAH PANGSA \\(FLAT\\)") ~ "Flat",
+    str_detect(jenis_bangunan_jenis_tanaman, "KONDOMINIUM")             ~ "Kondominium",
+    str_detect(jenis_bangunan_jenis_tanaman, "PANGSAPURI")              ~ "Pangsapuri",
+    str_detect(jenis_bangunan_jenis_tanaman, "SESEBUAH|BERKEMBAR")      ~ "Rumah Sesebuah/Berkembar",
+    str_detect(jenis_bangunan_jenis_tanaman, "MEWAH")                   ~ "Teres Mewah",
+    str_detect(jenis_bangunan_jenis_tanaman, "TERES|KLUSTER|TOWN HOUSE") ~ "Teres/Kluster/Town House",
+    TRUE ~ NA_character_
+  ))
+
+tidak_padan <- df_final %>% filter(is.na(kumpulan_jenis)) %>% count(jenis_bangunan_jenis_tanaman)
+if (nrow(tidak_padan) > 0) {
+  print(tidak_padan)
+  stop("Terdapat jenis bangunan yang tidak dipadankan kepada 7 kumpulan.")
+}
+
+semak_mewah <- df_final %>%
+  filter(str_detect(jenis_bangunan_jenis_tanaman, "MEWAH"), kumpulan_jenis != "Teres Mewah") %>%
+  distinct(jenis_bangunan_jenis_tanaman, kumpulan_jenis)
+if (nrow(semak_mewah) > 0) {
+  cat("\nAMARAN: label 'MEWAH' dipetakan ke kumpulan lain. Sahkan ini disengajakan:\n")
+  print(as.data.frame(semak_mewah), row.names = FALSE)
+}
+
+df_final <- df_final %>%
+  mutate(kumpulan_jenis = factor(kumpulan_jenis, levels = aturan_kumpulan))
+
+cat("\nPemetaan jenis bangunan asal kepada kumpulan:\n")
+print(df_final %>% count(kumpulan_jenis, jenis_bangunan_jenis_tanaman) %>% as.data.frame(),
+      row.names = FALSE)
+cat("\nSaiz setiap kumpulan:\n")
+print(df_final %>% count(kumpulan_jenis) %>% mutate(peratus = round(n / sum(n) * 100, 1)))
+
+cat("\nMukim dengan kurang daripada 5 pemerhatian (SEMAK MANUAL):\n")
+print(df_final %>% count(mukim) %>% filter(n < 5))
+
+# 9b. Semakan luas_lot berbanding luas_lot_bangunan mengikut kumpulan jenis.
+# Bagi strata kedua-duanya hampir sama; bagi hartanah bertanah luas_lot
+# (tanah) biasanya berbeza, maka ia membawa maklumat tambahan.
+semak_luas_lot <- df_final %>%
+  group_by(kumpulan_jenis) %>%
+  summarise(n = n(),
+            median_luas_lot = round(median(luas_lot), 1),
+            median_luas_bangunan = round(median(luas_lot_bangunan), 1),
+            peratus_beza = round(mean(luas_lot != luas_lot_bangunan) * 100, 1),
+            .groups = "drop")
+cat("\nluas_lot berbanding luas_lot_bangunan (median, m2) mengikut kumpulan jenis:\n")
+print(as.data.frame(semak_luas_lot), row.names = FALSE)
+tulis_csv(semak_luas_lot, file.path(FOLDER_OUTPUT, "semakan_luas_lot_vs_bangunan.csv"))
+
+cat("\nJulat tarikh_penilaian (audit sahaja):",
+    format(min(df_final[["tarikh_penilaian"]])), "hingga",
+    format(max(df_final[["tarikh_penilaian"]])), "\n")
+
+# ------------------------------------------------------------------------------
+# 10. ONE-HOT PENUH (SEMUA ARAS, TANPA GABUNGAN)
+# ------------------------------------------------------------------------------
+# Nama lajur: awalan + label bersih. make_clean_names() menambah "x" di hadapan
+# label yang bermula dengan angka (cth. skim_x633); "x" itu dibuang supaya
+# menjadi skim_633. Awalan "skim_" sudah menjadikan nama sah dalam R.
+nama_lajur <- function(awalan, aras) {
+  bersih <- make_clean_names(aras)
+  bersih <- sub("^x(?=[0-9])", "", bersih, perl = TRUE)
+  nama <- paste0(awalan, "_", bersih)
+  if (anyDuplicated(nama)) {
+    stop("Nama lajur bertindih bagi '", awalan, "': ",
+         paste(unique(nama[duplicated(nama)]), collapse = ", "),
+         ". Semak label asal yang hampir sama.")
+  }
+  nama
+}
+
+satu_panas <- function(df, pemboleh, awalan) {
+  nilai <- as.character(df[[pemboleh]])
+  aras  <- sort(unique(nilai))
+  mat <- matrix(0L, nrow = length(nilai), ncol = length(aras), dimnames = list(NULL, aras))
+  for (k in seq_along(aras)) mat[, k] <- as.integer(nilai == aras[k])
+  colnames(mat) <- nama_lajur(awalan, colnames(mat))
+  as_tibble(mat)
+}
+
+asas_numerik <- df_final %>%
+  transmute(harga_balasan, log_harga = log(harga_balasan),
+            luas_lot_bangunan, log_luas = log(luas_lot_bangunan),
+            luas_lot, log_luas_lot = log(luas_lot),
+            bilangan_tingkat_atas_tanah)
+
+stopifnot(all(is.finite(asas_numerik[["log_harga"]])),
+          all(is.finite(asas_numerik[["log_luas"]])),
+          all(is.finite(asas_numerik[["log_luas_lot"]])))
+
+oh_penuh <- list(
+  mukim    = satu_panas(df_final, "mukim", "mukim"),
+  skim     = satu_panas(df_final, "skim", "skim"),
+  jenis    = satu_panas(df_final, "jenis_bangunan_jenis_tanaman", "jenis"),
+  kumpulan = satu_panas(df_final, "kumpulan_jenis", "kumpulan")
+)
+cat("\nBilangan lajur one-hot PENUH:\n")
+print(map_int(oh_penuh, ncol))
+
+# Semakan integriti: setiap baris tepat satu '1' dalam setiap blok
+stopifnot(all(rowSums(oh_penuh[["mukim"]]) == 1),
+          all(rowSums(oh_penuh[["skim"]]) == 1),
+          all(rowSums(oh_penuh[["jenis"]]) == 1),
+          all(rowSums(oh_penuh[["kumpulan"]]) == 1))
+cat("[SEMAKAN LULUS] Setiap baris mempunyai tepat satu aras bagi setiap blok.\n")
+
+# ------------------------------------------------------------------------------
+# 11. SEMAKAN AKHIR & EKSPORT
+# ------------------------------------------------------------------------------
+cat("\n==================================================================\n")
+cat("RINGKASAN DATASET SELEPAS PEMBERSIHAN\n")
+cat("==================================================================\n")
+cat("Dimensi akhir (baris x lajur):", dim(df_final)[1], "x", dim(df_final)[2], "\n\n")
+glimpse(df_final)
+summary(df_final)
+
+cat("\nJadual lampiran baris:\n")
+print(log_baris %>% mutate(dibuang = lag(n, default = first(n)) - n))
+
+# One-hot penuh bersama lajur label, id_kumpulan dan tarikh (untuk rujukan, EDA
+# dan pembahagian sedar kumpulan). Mukim, skim, jenis dan kumpulan semuanya
+# dikodkan penuh (k lajur setiap blok), tanpa gabungan aras.
+df_onehot_penuh <- df_final %>%
+  select(mukim, skim, jenis_bangunan_jenis_tanaman, kumpulan_jenis, id_kumpulan,
+         tarikh_penilaian) %>%
+  bind_cols(asas_numerik, !!!unname(oh_penuh))
+
+ringkasan_onehot <- tibble(blok = names(oh_penuh),
+                           bil_lajur = map_int(oh_penuh, ncol),
+                           bil_lajur_kurang_5 = map_int(oh_penuh, ~ sum(colSums(.x) < 5)))
+cat("\nRingkasan lajur one-hot penuh (kurang_5 = lajur dengan < 5 pemerhatian):\n")
+print(as.data.frame(ringkasan_onehot), row.names = FALSE)
+
+# a. Dataset berlabel (EDA dan pembahagian latih/uji)
+tulis_csv(df_final, file.path(FOLDER_OUTPUT, "Dataset_Hartanah_KL_Berlabel.csv"))
+tulis_csv(select(df_final, mukim, skim, luas_lot_bangunan, luas_lot,
+                 bilangan_tingkat_atas_tanah, jenis_bangunan_jenis_tanaman,
+                 harga_balasan, tarikh_penilaian),
+          file.path(FOLDER_OUTPUT, "Dataset_Hartanah_KL_Bersih.csv"))
+
+# b. One-hot penuh (label + id_kumpulan + tarikh + berangka + semua dummy)
+tulis_csv(df_onehot_penuh, file.path(FOLDER_OUTPUT, "Dataset_Hartanah_KL_OneHot_Penuh.csv"))
+
+# c. Laporan
+tulis_csv(ringkasan_onehot, file.path(FOLDER_OUTPUT, "ringkasan_onehot_penuh.csv"))
+tulis_csv(log_baris,        file.path(FOLDER_OUTPUT, "jadual_lampiran_baris.csv"))
+writeLines(capture.output(sessionInfo()), file.path(FOLDER_OUTPUT, "sessionInfo.txt"))
+
+# NOTA: Lajur label, id_kumpulan, tarikh_penilaian, harga_balasan, log_harga serta
+# dummy bagi jenis DAN kumpulan semuanya wujud dalam fail penuh. Pada pemodelan,
+# pilih satu bentuk bagi setiap pemboleh ubah dan jangan masukkan lajur sasaran,
+# id_kumpulan atau tarikh_penilaian sebagai peramal.
+
+cat("\n[BERJAYA] Semua fail disimpan dalam folder '", FOLDER_OUTPUT, "'.\n", sep = "")
+
+# =============================================================================
+# FASA 2.1 : NYAHDUAAN DAN PENGURUSAN PENCILAN (PRA-EDA) : DATA NAPIC
+# Analisis Perbandingan Model Hedonik dan Pembelajaran Mesin
+# Bagi Ramalan Harga Perumahan di Kuala Lumpur
+# -----------------------------------------------------------------------------
+# Pelajar : Muhammad Asyraaf Bin Muhammad Zamri (A201417)
+# Penyelia: Dr. Nor Hamizah Binti Miswan
+# -----------------------------------------------------------------------------
+# TUJUAN:
+# Data NAPIC tiada ID transaksi. Rekod yang sama pada enam lajur kunci (mukim,
+# skim, jenis, luas bangunan, tingkat dan harga) tidak dapat dipastikan sama ada
+# rekod berulang atau transaksi berasingan yang kebetulan sama (contohnya jualan
+# pukal unit seragam dalam projek baharu). Data mentah mempunyai tarikh penilaian:
+# pada Fasa 2, baris yang sama pada SEMUA lajur (termasuk tarikh dan luas_lot)
+# sudah digugurkan (63 baris). Baris yang sama pada enam lajur kunci tetapi
+# BERBEZA tarikh (124 baris selepas pembetulan skim: 125) diuruskan di sini.
+# Pencilan harga pula menjejaskan kesesuaian model hedonik (OLS) kerana ralat
+# model berekor berat, walaupun penjelmaan log sudah mengurangkan kepencongan.
+#
+#
+# KEDUDUKAN DALAM SALURAN PAIP:
+#   Fasa 2 (pra-pemprosesan)  ->  Fasa 2.1 (skrip ini)  ->  Fasa 3 (EDA)
+#   ->  Fasa 4 (pembahagian data 80/20)  ->  Fasa 5 (RFE&Elastic Net)
+#   ->  Fasa 6 (Laluan A, hedonik)  ->  Fasa 7 (Laluan B, ML)
+# Fasa 2.1 ialah sebahagian daripada Fasa 2. Jalankan SEBELUM EDA (Fasa 3)
+# dan SEBELUM pembahagian data (Fasa 4).
+#
+# =============================================================================
+
+library(tidyverse)
+
+# -----------------------------------------------------------------------------
+# 0. TETAPAN
+# -----------------------------------------------------------------------------
+laluan_masuk       <- "Dataset_Hartanah_KL_OneHot_Penuh.csv"
+laluan_keluar      <- "Dataset_Hartanah_KL_OneHot_Bersih.csv"                # data utama bagi seluruh saluran paip
+laluan_sensitiviti <- "Dataset_Hartanah_KL_OneHot_Bersih_sensitiviti.csv"    # strategi pendua yang bertentangan
+laluan_tanpa_penc  <- "Dataset_Hartanah_KL_OneHot_Bersih_tanpa_pencilan.csv" # tanpa baris pencilan bertanda
+folder_keluar      <- "output_pra_eda"
+dir.create(folder_keluar, showWarnings = FALSE)
+
+set.seed(2026)
+
+# "kekal": kekalkan semua rekod (STRATEGI UTAMA; gunakan pembahagian berkumpulan).
+# "tepat": gugur rekod yang sama pada enam lajur kunci, kekalkan satu bagi setiap
+#          kunci (menjadi analisis kepekaan dalam fail _sensitiviti).
+STRATEGI_PENDUA <- "kekal"
+stopifnot(STRATEGI_PENDUA %in% c("tepat", "kekal"))
+
+# Kumpulan pendua dengan saiz >= nilai ini ditanda "semak_pukal"
+# (kemungkinan jualan pukal unit seragam dalam projek baharu).
+SAIZ_PUKAL <- 3
+
+# Kesamaan nama skim (1 - jarak suntingan ternormal) untuk laporan semakan.
+AMBANG_SKIM <- 0.92
+
+# Toleransi relatif harga dan luas bagi hampir pendua dalam skim dan jenis yang sama.
+TOLERANSI_HAMPIR <- 0.01
+
+# Pembetulan ejaan nama skim: "nama lama" = "nama baru". Isi selepas menyemak
+# skim_serupa_semakan.csv. Nama baru mesti wujud dalam data. Lajur one-hot
+# digabungkan secara automatik.
+PEMBETULAN_SKIM <- c("KUCHAI ENTREPRENUERS PARK" = "KUCHAI ENTREPRENEURS PARK")
+
+# id_kumpulan pendua yang MESTI dikekalkan jika STRATEGI_PENDUA = "tepat"
+# (transaksi berasingan yang sah). Tidak berkesan bagi strategi "kekal".
+KEKALKAN_ID <- character(0)
+
+# Pencilan yang digugurkan selepas semakan manual.
+# Nama = id_baris (nombor baris dalam fail asal Dataset_Hartanah_KL_OneHot_Penuh.csv,
+# bermula 1 selepas tajuk). Nilai = sebab pengguguran (direkod dalam baris_digugurkan.csv).
+# Semua rekod dengan kunci yang sama turut digugurkan.
+# Dikekalkan selepas semakan: 2742 dan 2267 (harga rendah tetapi munasabah), flat PPR
+# kos rendah dan rumah mewah (segmen pasaran sebenar).
+ALASAN_GUGUR <- c(
+  "1635" = "luas 17 m2 tidak munasabah bagi rumah teres (RM58,765/m2)",
+  "70"   = "harga RM100,000 bagi rumah sesebuah 380 m2 tidak konsisten dengan luas",
+  "2890" = "harga RM35,000 bagi pangsapuri 114 m2 tidak konsisten dengan luas",
+  "3271" = "harga RM60,000 bagi pangsapuri 97 m2 tidak konsisten dengan luas",
+  "2862" = "harga RM76,000 bagi teres kos sederhana 80 m2 tidak konsisten dengan luas",
+  "2478" = "RM70.5 juta (RM126,081/m2) mencerminkan nilai tanah, di luar skop model luas bangunan",
+  "2204" = "luas 661.79 m2 bagi teres hujung tidak konsisten dengan harga RM1 juta",
+  "1614" = "luas 511.8 m2 bagi rumah pangsa tidak konsisten dengan harga RM1.1 juta",
+  "2561" = "harga RM19.6 juta bagi luas 1,587 m2 bukan harga satu unit tunggal"
+)
+GUGURKAN_BARIS <- as.integer(names(ALASAN_GUGUR))
+
+# Harga jangkaan bagi setiap id_baris dalam ALASAN_GUGUR (semakan keselamatan).
+# Jika susunan baris fail Fasa 2 berubah, id_baris tidak lagi merujuk rekod yang
+# sama dan skrip dihentikan. Kemas kini id dan harga ini jika Fasa 2 diubah
+# sehingga mengubah bilangan atau susunan baris.
+HARGA_JANGKAAN <- c("1635" = 999000, "70" = 100000, "2890" = 35000, "3271" = 60000,
+                    "2862" = 76000, "2478" = 70499520, "2204" = 1000000,
+                    "1614" = 1100000, "2561" = 19644300)
+stopifnot(setequal(names(HARGA_JANGKAAN), names(ALASAN_GUGUR)))
+
+# Pencilan
+LUAS_MIN       <- 20    # m2, di bawah ini dianggap tidak munasabah
+AMBANG_TEGUH   <- 3.5   # |z teguh| (MAD) dalam kumpulan_jenis
+AMBANG_RESID   <- 4     # |reja pelajar| model hedonik
+MUKIM_MIN      <- 20    # mukim kurang daripada ini digabung "LAINLAIN" (dalam model pengesanan sahaja)
+
+# Buang lajur one-hot yang kesemuanya sifar dalam fail eksport
+GUGUR_DUMMY_KOSONG <- TRUE
+
+# -----------------------------------------------------------------------------
+# 1. MUAT DATA DAN SEMAKAN INTEGRITI
+# -----------------------------------------------------------------------------
+# luas_lot, log_luas_lot dan tarikh_penilaian ialah lajur asas (bukan dummy).
+asas <- c("mukim", "skim", "jenis_bangunan_jenis_tanaman", "kumpulan_jenis", "id_kumpulan",
+          "harga_balasan", "log_harga", "luas_lot_bangunan", "log_luas",
+          "luas_lot", "log_luas_lot", "tarikh_penilaian",
+          "bilangan_tingkat_atas_tanah")
+
+df <- read_csv(laluan_masuk, show_col_types = FALSE)
+lajur_asas_tiada <- setdiff(asas, names(df))
+if (length(lajur_asas_tiada) > 0) {
+  stop("Lajur asas tiada dalam '", laluan_masuk, "': ",
+       paste(lajur_asas_tiada, collapse = ", "),
+       "\nJalankan Fasa 2 versi 2 dahulu (luas_lot dan tarikh_penilaian dibawa ke fail output).",
+       call. = FALSE)
+}
+nama_asal <- names(df)
+n_asal    <- nrow(df)
+df$id_baris <- seq_len(n_asal)
+cat("Bilangan baris asal:", n_asal, "| bilangan lajur:", length(nama_asal), "\n")
+
+# Semakan: semua id_baris yang hendak digugurkan wujud dalam data
+stopifnot(all(GUGURKAN_BARIS %in% df$id_baris))
+
+# Semakan keselamatan: id_baris masih merujuk rekod yang sama (berdasarkan harga)
+harga_id <- df$harga_balasan[match(as.integer(names(HARGA_JANGKAAN)), df$id_baris)]
+if (any(abs(harga_id - unname(HARGA_JANGKAAN)) > 1)) {
+  print(tibble(id_baris = names(HARGA_JANGKAAN), jangkaan = unname(HARGA_JANGKAAN), sebenar = harga_id))
+  stop("Harga bagi id_baris dalam ALASAN_GUGUR tidak sepadan dengan jangkaan. ",
+       "Susunan baris fail Fasa 2 mungkin berubah; semak semula ALASAN_GUGUR dan HARGA_JANGKAAN.",
+       call. = FALSE)
+}
+cat("[SEMAKAN LULUS] id_baris dalam ALASAN_GUGUR sepadan dengan harga jangkaan.\n")
+
+lajur_dummy <- setdiff(nama_asal, asas)
+lajur_mukim <- lajur_dummy[str_starts(lajur_dummy, "mukim_")]
+lajur_skim  <- lajur_dummy[str_starts(lajur_dummy, "skim_")]
+lajur_jenis <- lajur_dummy[str_starts(lajur_dummy, "jenis_")]
+lajur_kump  <- lajur_dummy[str_starts(lajur_dummy, "kumpulan_")]
+stopifnot(length(lajur_dummy) ==
+            length(lajur_mukim) + length(lajur_skim) + length(lajur_jenis) + length(lajur_kump))
+
+# Lajur one-hot yang aktif bagi setiap baris
+aktif <- function(data, lajur) lajur[max.col(as.matrix(data[, lajur]), ties.method = "first")]
+bilangan_aktif <- function(data, lajur) rowSums(as.matrix(data[, lajur]))
+
+# Padanan satu-satu antara label dan lajur one-hot
+padan_label <- function(label, dum) {
+  p <- tibble(label = label, dum = dum) %>% distinct()
+  list(sah = !anyDuplicated(p$label) && !anyDuplicated(p$dum), peta = p)
+}
+sah_mukim <- padan_label(df$mukim, aktif(df, lajur_mukim))$sah
+sah_skim  <- padan_label(df$skim, aktif(df, lajur_skim))$sah
+sah_jenis <- padan_label(df$jenis_bangunan_jenis_tanaman, aktif(df, lajur_jenis))$sah
+sah_kump  <- padan_label(df$kumpulan_jenis, aktif(df, lajur_kump))$sah
+
+semakan <- tibble(
+  semakan = c("nilai_hilang_lajur_asas", "harga_tidak_positif", "luas_tidak_positif",
+              "sisihan_maksimum_log_harga", "sisihan_maksimum_log_luas",
+              "baris_one_hot_mukim_tidak_tepat_satu", "baris_one_hot_skim_tidak_tepat_satu",
+              "baris_one_hot_jenis_tidak_tepat_satu", "baris_one_hot_kumpulan_tidak_tepat_satu",
+              "padanan_label_mukim_sah", "padanan_label_skim_sah",
+              "padanan_label_jenis_sah", "padanan_label_kumpulan_sah",
+              "luas_lot_tidak_positif", "sisihan_maksimum_log_luas_lot"),
+  hasil = c(sum(is.na(df[, asas])), sum(df$harga_balasan <= 0), sum(df$luas_lot_bangunan <= 0),
+            max(abs(log(df$harga_balasan) - df$log_harga)),
+            max(abs(log(df$luas_lot_bangunan) - df$log_luas)),
+            sum(bilangan_aktif(df, lajur_mukim) != 1), sum(bilangan_aktif(df, lajur_skim) != 1),
+            sum(bilangan_aktif(df, lajur_jenis) != 1), sum(bilangan_aktif(df, lajur_kump) != 1),
+            sah_mukim, sah_skim, sah_jenis, sah_kump,
+            sum(df$luas_lot <= 0),
+            max(abs(log(df$luas_lot) - df$log_luas_lot))))
+cat("\n=== SEMAKAN INTEGRITI ===\n"); print(as.data.frame(semakan), row.names = FALSE)
+write_csv(semakan, file.path(folder_keluar, "semakan_integriti.csv"))
+stopifnot(semakan$hasil[1:3] == 0, semakan$hasil[4] < 1e-6, semakan$hasil[5] < 1e-6,
+          semakan$hasil[6:9] == 0, semakan$hasil[10:13] == 1,
+          semakan$hasil[14] == 0, semakan$hasil[15] < 1e-6)
+
+# -----------------------------------------------------------------------------
+# 2. NAMA SKIM: LAPORAN KESAMAAN DAN PEMBETULAN EJAAN
+# -----------------------------------------------------------------------------
+# Nama skim yang hampir sama kerap ialah entiti berbeza (blok, fasa atau seksyen
+# lain). Laporan ini untuk semakan manual. Hanya pasangan dalam PEMBETULAN_SKIM
+# yang digabungkan.
+kiraan_skim <- table(df$skim)
+nama_skim   <- sort(unique(df$skim))
+jarak       <- adist(nama_skim)
+panjang     <- outer(nchar(nama_skim), nchar(nama_skim), pmax)
+kesamaan    <- 1 - jarak / panjang
+kesamaan[lower.tri(kesamaan, diag = TRUE)] <- 0
+idx <- which(kesamaan >= AMBANG_SKIM, arr.ind = TRUE)
+
+skim_serupa <- tibble(skim_a = nama_skim[idx[, 1]], skim_b = nama_skim[idx[, 2]],
+                      kesamaan = round(kesamaan[idx], 3)) %>%
+  mutate(n_a = as.integer(kiraan_skim[skim_a]), n_b = as.integer(kiraan_skim[skim_b]),
+         beza_nombor = str_squish(str_remove_all(skim_a, "[0-9]+")) ==
+           str_squish(str_remove_all(skim_b, "[0-9]+")),
+         cadangan = if_else(beza_nombor,
+                            "kemungkinan entiti berbeza (nombor blok/fasa/seksyen)",
+                            "semak ejaan atau nama alternatif")) %>%
+  arrange(desc(kesamaan))
+write_csv(skim_serupa, file.path(folder_keluar, "skim_serupa_semakan.csv"))
+cat("\nPasangan nama skim serupa (>=", AMBANG_SKIM, "):", nrow(skim_serupa),
+    "| daripadanya bukan beza nombor:", sum(!skim_serupa$beza_nombor), "\n")
+
+# Pembetulan ejaan: gabung lajur one-hot skim lama ke skim baru
+df$dum_skim <- aktif(df, lajur_skim)
+peta_skim   <- df %>% distinct(skim, dum_skim)
+log_betul   <- tibble(skim_lama = character(), skim_baru = character(), baris_terjejas = integer())
+for (lama in names(PEMBETULAN_SKIM)) {
+  baru <- PEMBETULAN_SKIM[[lama]]
+  if (!(lama %in% df$skim) || !(baru %in% df$skim)) {
+    cat("AMARAN: pembetulan dilangkau (nama tidak ditemui dalam data):", lama, "->", baru, "\n"); next
+  }
+  d_lama <- peta_skim$dum_skim[peta_skim$skim == lama]
+  d_baru <- peta_skim$dum_skim[peta_skim$skim == baru]
+  df[[d_baru]] <- df[[d_baru]] + df[[d_lama]]
+  df[[d_lama]] <- 0
+  ix <- df$skim == lama
+  df$id_kumpulan[ix] <- str_replace(df$id_kumpulan[ix], fixed(lama), baru)
+  df$skim[ix] <- baru
+  log_betul <- bind_rows(log_betul, tibble(skim_lama = lama, skim_baru = baru, baris_terjejas = sum(ix)))
+}
+df$dum_skim <- NULL
+write_csv(log_betul, file.path(folder_keluar, "pembetulan_skim.csv"))
+cat("Pembetulan skim dilaksanakan:", nrow(log_betul), "\n")
+
+# -----------------------------------------------------------------------------
+# 3. PENDUA PADA ENAM LAJUR KUNCI
+# -----------------------------------------------------------------------------
+df$kunci <- paste(df$mukim, df$skim, df$jenis_bangunan_jenis_tanaman,
+                  sprintf("%.4f", df$luas_lot_bangunan), df$bilangan_tingkat_atas_tanah,
+                  sprintf("%.2f", df$harga_balasan), sep = "|")
+cat("\nKunci unik:", n_distinct(df$kunci), "| id_kumpulan unik (sebelum diselaraskan):",
+    n_distinct(df$id_kumpulan), "\n")
+
+# Selaraskan id_kumpulan dalam setiap kunci (pembetulan skim boleh mencipta
+# kumpulan baharu). id_kumpulan ini digunakan untuk pembahagian berkumpulan.
+df <- df %>%
+  group_by(kunci) %>%
+  mutate(id_kumpulan = first(id_kumpulan), saiz_kumpulan = n(), turutan = row_number()) %>%
+  ungroup()
+stopifnot(n_distinct(df$kunci) == n_distinct(df$id_kumpulan))
+
+n_pendua <- sum(df$turutan > 1)
+cat("Baris lebihan (sama pada enam lajur kunci):", n_pendua, sprintf("(%.2f%%)", n_pendua / n_asal * 100), "\n")
+cat("Taburan saiz kumpulan:\n"); print(table(distinct(df, kunci, saiz_kumpulan)$saiz_kumpulan))
+
+# tarikh_unik: bilangan tarikh berbeza dalam kumpulan (bukti baris berbeza tarikh)
+kumpulan_pendua <- df %>%
+  filter(saiz_kumpulan >= 2) %>%
+  group_by(kunci) %>%
+  summarise(id_kumpulan = first(id_kumpulan), mukim = first(mukim), skim = first(skim),
+            jenis = first(jenis_bangunan_jenis_tanaman), kumpulan_jenis = first(kumpulan_jenis),
+            harga_balasan = first(harga_balasan), luas = first(luas_lot_bangunan),
+            tingkat = first(bilangan_tingkat_atas_tanah), saiz_kumpulan = first(saiz_kumpulan),
+            tarikh_unik = n_distinct(tarikh_penilaian),
+            tarikh_awal = min(tarikh_penilaian), tarikh_akhir = max(tarikh_penilaian),
+            id_baris = paste(id_baris, collapse = ";"), .groups = "drop") %>%
+  mutate(semak_pukal = saiz_kumpulan >= SAIZ_PUKAL,
+         jarak_hari = as.integer(tarikh_akhir - tarikh_awal)) %>%
+  arrange(desc(saiz_kumpulan), skim) %>% select(-kunci)
+write_csv(kumpulan_pendua, file.path(folder_keluar, "kumpulan_pendua_tepat.csv"))
+cat("Kumpulan yang kesemua barisnya berbeza tarikh:",
+    sum(kumpulan_pendua$tarikh_unik == kumpulan_pendua$saiz_kumpulan), "daripada",
+    nrow(kumpulan_pendua), "\n")
+
+pendua_skim <- df %>%
+  group_by(skim, mukim) %>%
+  summarise(n_baris = n(), n_lebihan = sum(turutan > 1), .groups = "drop") %>%
+  filter(n_lebihan > 0) %>%
+  mutate(peratus_lebihan = round(n_lebihan / n_baris * 100, 1)) %>%
+  arrange(desc(n_lebihan))
+write_csv(pendua_skim, file.path(folder_keluar, "pendua_tepat_mengikut_skim.csv"))
+cat("\nSepuluh skim dengan baris lebihan terbanyak:\n"); print(head(as.data.frame(pendua_skim), 10), row.names = FALSE)
+
+# -----------------------------------------------------------------------------
+# 4. PENDUA SEMANTIK (SEMAK MANUAL SAHAJA)
+# -----------------------------------------------------------------------------
+df_unik <- df %>% filter(turutan == 1)
+
+# 4A. Hampir pendua: skim dan jenis sama, tingkat sama, harga dan luas dalam toleransi
+hampir <- map_dfr(split(df_unik, list(df_unik$skim, df_unik$jenis_bangunan_jenis_tanaman), drop = TRUE),
+                  function(g) {
+                    if (nrow(g) < 2) return(NULL)
+                    p <- t(combn(nrow(g), 2)); a <- p[, 1]; b <- p[, 2]
+                    rel <- function(x, y) abs(x - y) / pmax(x, y)
+                    ok <- rel(g$harga_balasan[a], g$harga_balasan[b]) <= TOLERANSI_HAMPIR &
+                      rel(g$luas_lot_bangunan[a], g$luas_lot_bangunan[b]) <= TOLERANSI_HAMPIR &
+                      g$bilangan_tingkat_atas_tanah[a] == g$bilangan_tingkat_atas_tanah[b]
+                    if (!any(ok)) return(NULL)
+                    tibble(skim = g$skim[1], jenis = g$jenis_bangunan_jenis_tanaman[1],
+                           id_baris_a = g$id_baris[a][ok], id_baris_b = g$id_baris[b][ok],
+                           harga_a = g$harga_balasan[a][ok], harga_b = g$harga_balasan[b][ok],
+                           luas_a = g$luas_lot_bangunan[a][ok], luas_b = g$luas_lot_bangunan[b][ok],
+                           tingkat = g$bilangan_tingkat_atas_tanah[a][ok])
+                  })
+write_csv(hampir, file.path(folder_keluar, "hampir_pendua_semakan.csv"))
+cat("\nPasangan hampir pendua dalam skim sama (toleransi", TOLERANSI_HAMPIR, "):", nrow(hampir), "\n")
+
+# 4B. Atribut sama (mukim, jenis, harga, luas, tingkat) tetapi skim berbeza
+lintas_skim <- df_unik %>%
+  group_by(mukim, jenis_bangunan_jenis_tanaman, harga_balasan, luas_lot_bangunan,
+           bilangan_tingkat_atas_tanah) %>%
+  filter(n() >= 2, n_distinct(skim) >= 2) %>%
+  mutate(id_padanan = cur_group_id()) %>% ungroup() %>%
+  arrange(id_padanan, skim) %>%
+  select(id_padanan, id_baris, mukim, skim, jenis_bangunan_jenis_tanaman, harga_balasan,
+         luas_lot_bangunan, bilangan_tingkat_atas_tanah)
+write_csv(lintas_skim, file.path(folder_keluar, "atribut_sama_skim_berbeza.csv"))
+cat("Baris dengan atribut sama tetapi skim berbeza (kebiasaannya kebetulan):", nrow(lintas_skim), "\n")
+
+# -----------------------------------------------------------------------------
+# 5. TENTUKAN BARIS PENDUA YANG DIGUGURKAN
+# -----------------------------------------------------------------------------
+gugur_tepat <- df %>% filter(turutan > 1, !(id_kumpulan %in% KEKALKAN_ID)) %>% pull(id_baris)
+gugur_utama <- if (STRATEGI_PENDUA == "tepat") gugur_tepat else integer(0)
+gugur_alt   <- if (STRATEGI_PENDUA == "tepat") integer(0) else gugur_tepat
+cat("\nStrategi pendua utama:", STRATEGI_PENDUA, "| baris digugurkan:", length(gugur_utama),
+    "| strategi alternatif (kepekaan):", length(gugur_alt), "\n")
+
+# -----------------------------------------------------------------------------
+# 6. PENGESANAN PENCILAN (TANDA) DAN PENGGUGURAN MANUAL
+# -----------------------------------------------------------------------------
+# Pengesanan dibuat pada data tanpa pendua (df_unik) supaya rekod berulang tidak
+# mempengaruhi median, MAD dan model. Bendera dipetakan semula kepada semua baris
+# melalui kunci.
+tolok_mukim <- function(x) {
+  k <- table(x); jarang <- names(k)[k < MUKIM_MIN]
+  if_else(x %in% jarang, "LAINLAIN", x)
+}
+df$mukim_g <- tolok_mukim(df$mukim)
+df_unik    <- df %>% filter(turutan == 1) %>%
+  mutate(rm_m2 = harga_balasan / luas_lot_bangunan, log_rm_m2 = log(rm_m2))
+
+z_teguh <- function(x) {
+  s <- mad(x)
+  if (!is.finite(s) || s == 0) return(rep(0, length(x)))
+  (x - median(x)) / s
+}
+rumus <- log_harga ~ log_luas + bilangan_tingkat_atas_tanah + mukim_g + kumpulan_jenis
+
+df_unik <- df_unik %>%
+  group_by(kumpulan_jenis) %>%
+  mutate(z_harga = z_teguh(log_harga), z_rm_m2 = z_teguh(log_rm_m2)) %>%
+  ungroup()
+
+model_hedonik <- lm(rumus, data = df_unik)
+rs <- suppressWarnings(rstudent(model_hedonik))
+rs[!is.finite(rs)] <- 0
+df_unik$resid_pelajar <- as.numeric(rs)
+
+df_unik <- df_unik %>%
+  mutate(p_harga   = abs(z_harga) > AMBANG_TEGUH,
+         p_rm_m2   = abs(z_rm_m2) > AMBANG_TEGUH,
+         p_luas    = luas_lot_bangunan < LUAS_MIN,
+         p_resid   = abs(resid_pelajar) > AMBANG_RESID,
+         bilangan_petunjuk = p_harga + p_rm_m2 + p_luas + p_resid,
+         bendera_pencilan  = p_luas | p_resid,
+         arah = case_when(!p_resid ~ NA_character_,
+                          resid_pelajar > 0 ~ "harga lebih tinggi daripada model",
+                          TRUE ~ "harga lebih rendah daripada model"))
+
+cat("\n=== PENCILAN (pada data tanpa pendua, n =", nrow(df_unik), ") ===\n")
+cat(sprintf("z teguh log harga dalam jenis (|z| > %.1f)  : %d\n", AMBANG_TEGUH, sum(df_unik$p_harga)))
+cat(sprintf("z teguh log RM/m2 dalam jenis (|z| > %.1f) : %d\n", AMBANG_TEGUH, sum(df_unik$p_rm_m2)))
+cat(sprintf("Luas < %d m2                                : %d\n", LUAS_MIN, sum(df_unik$p_luas)))
+cat(sprintf("|Reja pelajar| > %d                          : %d\n", AMBANG_RESID, sum(df_unik$p_resid)))
+cat(sprintf("Baris bertanda (luas tidak munasabah ATAU reja besar): %d (%.2f%%)\n",
+            sum(df_unik$bendera_pencilan), mean(df_unik$bendera_pencilan) * 100))
+cat(sprintf("Kurtosis lebihan reja model: %.2f (0 = normal)\n",
+            mean(((resid(model_hedonik) - mean(resid(model_hedonik))) / sd(resid(model_hedonik)))^4) - 3))
+
+pencilan_semakan <- df_unik %>%
+  filter(bilangan_petunjuk >= 1) %>%
+  arrange(desc(bendera_pencilan), desc(bilangan_petunjuk), desc(abs(resid_pelajar))) %>%
+  transmute(id_baris, id_kumpulan, mukim, skim, jenis = jenis_bangunan_jenis_tanaman, kumpulan_jenis,
+            harga_balasan, luas_lot_bangunan, luas_lot, tingkat = bilangan_tingkat_atas_tanah,
+            rm_per_m2 = round(rm_m2, 0), z_harga = round(z_harga, 2), z_rm_m2 = round(z_rm_m2, 2),
+            resid_pelajar = round(resid_pelajar, 2), p_harga, p_rm_m2, p_luas, p_resid,
+            bilangan_petunjuk, bendera_pencilan, arah)
+write_csv(pencilan_semakan, file.path(folder_keluar, "pencilan_semakan.csv"))
+
+pencilan_ringkasan <- df_unik %>%
+  filter(bendera_pencilan) %>%
+  count(kumpulan_jenis, arah, name = "bilangan") %>% arrange(desc(bilangan))
+write_csv(pencilan_ringkasan, file.path(folder_keluar, "pencilan_ringkasan.csv"))
+cat("\nBaris bertanda mengikut kumpulan jenis dan arah:\n"); print(as.data.frame(pencilan_ringkasan), row.names = FALSE)
+
+# Bendera dipetakan kepada semua baris (termasuk pendua) melalui kunci
+bendera_kunci <- df_unik %>% select(kunci, bendera_pencilan, bilangan_petunjuk, resid_pelajar)
+write_csv(df %>% select(id_baris, id_kumpulan, kunci) %>% left_join(bendera_kunci, by = "kunci") %>%
+            select(-kunci), file.path(folder_keluar, "bendera_pencilan_semua_baris.csv"))
+kunci_bendera <- df_unik$kunci[df_unik$bendera_pencilan]
+
+# Pengguguran manual selepas semakan (semua rekod berkunci sama turut digugurkan)
+kunci_manual <- df$kunci[df$id_baris %in% GUGURKAN_BARIS]
+gugur_manual <- df$id_baris[df$kunci %in% kunci_manual]
+cat("\nBaris digugurkan secara manual:", length(gugur_manual), "\n")
+
+# Semakan visual sebelum pengguguran: nilai setiap baris dan sebab
+# (luas_lot dipaparkan kerana ia membantu menilai sama ada luas bangunan ialah ralat data)
+semakan_gugur <- df %>%
+  filter(id_baris %in% GUGURKAN_BARIS) %>%
+  transmute(id_baris, mukim, skim, jenis = jenis_bangunan_jenis_tanaman,
+            harga_balasan, luas_lot_bangunan, luas_lot,
+            rm_per_m2 = round(harga_balasan / luas_lot_bangunan, 0)) %>%
+  left_join(tibble(id_baris = GUGURKAN_BARIS, sebab = unname(ALASAN_GUGUR)), by = "id_baris")
+print(as.data.frame(semakan_gugur), row.names = FALSE)
+
+# Sebab bagi setiap kunci (supaya rekod berkunci sama turut mempunyai sebab)
+alasan_kunci <- df %>%
+  filter(id_baris %in% GUGURKAN_BARIS) %>% select(kunci, id_baris) %>%
+  left_join(tibble(id_baris = GUGURKAN_BARIS, alasan = unname(ALASAN_GUGUR)), by = "id_baris") %>%
+  distinct(kunci, .keep_all = TRUE) %>% select(kunci, alasan)
+
+# -----------------------------------------------------------------------------
+# 7. BINA DAN EKSPORT DATA BERSIH
+# -----------------------------------------------------------------------------
+bina <- function(gugur_pendua) df %>% filter(!(id_baris %in% union(gugur_pendua, gugur_manual)))
+df_utama <- bina(gugur_utama)
+df_alt   <- bina(gugur_alt)
+df_tanpa <- df_utama %>% filter(!(kunci %in% kunci_bendera))
+
+# Skema fail eksport sama dengan fail asal (tanpa lajur bantuan), supaya skrip
+# EDA dan fasa seterusnya boleh membaca fail baharu tanpa perubahan struktur.
+eksport <- function(d, laluan) {
+  kosong <- lajur_dummy[colSums(as.matrix(d[, lajur_dummy])) == 0]
+  simpan <- nama_asal
+  if (GUGUR_DUMMY_KOSONG) simpan <- setdiff(simpan, kosong)
+  write_csv(d[, simpan], laluan)
+  tibble(fail = laluan, baris = nrow(d), lajur = length(simpan), dummy_kosong_dibuang = length(kosong) * GUGUR_DUMMY_KOSONG)
+}
+senarai_fail <- bind_rows(eksport(df_utama, laluan_keluar),
+                          eksport(df_alt, laluan_sensitiviti),
+                          eksport(df_tanpa, laluan_tanpa_penc))
+write_csv(senarai_fail, file.path(folder_keluar, "senarai_fail_eksport.csv"))
+
+baris_digugurkan <- df %>%
+  filter(id_baris %in% union(gugur_utama, gugur_manual)) %>%
+  left_join(alasan_kunci, by = "kunci") %>%
+  transmute(id_baris, id_kumpulan, mukim, skim, jenis = jenis_bangunan_jenis_tanaman,
+            harga_balasan, luas_lot_bangunan, luas_lot,
+            sebab = if_else(id_baris %in% gugur_manual,
+                            paste0("pencilan (manual): ", alasan), "pendua enam lajur kunci"))
+write_csv(baris_digugurkan, file.path(folder_keluar, "baris_digugurkan.csv"))
+
+# -----------------------------------------------------------------------------
+# 8. ANALISIS KEPEKAAN (MODEL HEDONIK RINGKAS)
+# -----------------------------------------------------------------------------
+padan <- function(data, label) {
+  m <- lm(rumus, data = data)
+  tibble(senario = label, n = nrow(data),
+         koef_log_luas = round(unname(coef(m)["log_luas"]), 4),
+         r2 = round(summary(m)$r.squared, 4),
+         rmse = round(sqrt(sum(resid(m)^2) / m$df.residual), 4))
+}
+kepekaan <- bind_rows(
+  padan(df,       "Data asal (selepas pembetulan skim, sebelum nyahduaan)"),
+  padan(df_unik,  "Selepas nyahduaan (satu rekod bagi setiap kunci)"),
+  padan(df_utama, "Data utama (strategi pendua dan pengguguran manual)"),
+  padan(df_alt,   "Data kepekaan (strategi pendua yang bertentangan)"),
+  padan(df_tanpa, "Data utama tanpa baris pencilan bertanda"))
+write_csv(kepekaan, file.path(folder_keluar, "pra_eda_kepekaan.csv"))
+cat("\n=== ANALISIS KEPEKAAN ===\n"); print(as.data.frame(kepekaan), row.names = FALSE)
+
+# -----------------------------------------------------------------------------
+# 9. RINGKASAN UNTUK BAB 3 DAN BAB 4
+# -----------------------------------------------------------------------------
+ringkasan <- tibble(
+  ukuran = c("baris_asal", "pembetulan_skim", "kumpulan_pendua_enam_lajur", "baris_lebihan_pendua",
+             "strategi_pendua", "baris_digugurkan_pendua", "baris_digugurkan_manual",
+             "baris_akhir_utama", "baris_akhir_kepekaan", "pasangan_nama_skim_serupa",
+             "pasangan_hampir_pendua", "baris_atribut_sama_skim_berbeza",
+             "baris_pencilan_bertanda_unik", "luas_min_m2", "ambang_teguh", "ambang_reja_pelajar"),
+  nilai = as.character(c(n_asal, nrow(log_betul), n_distinct(kumpulan_pendua$id_kumpulan), n_pendua,
+                         STRATEGI_PENDUA, length(gugur_utama), length(gugur_manual),
+                         nrow(df_utama), nrow(df_alt), nrow(skim_serupa), nrow(hampir),
+                         nrow(lintas_skim), sum(df_unik$bendera_pencilan),
+                         LUAS_MIN, AMBANG_TEGUH, AMBANG_RESID)))
+write_csv(ringkasan, file.path(folder_keluar, "pra_eda_ringkasan.csv"))
+
+cat("\n=============================================================\n")
+cat("RINGKASAN PRA-EDA\n")
+cat("Baris asal                 :", n_asal, "\n")
+cat("Strategi pendua utama      :", STRATEGI_PENDUA, "\n")
+cat("Baris digugurkan (pendua)  :", length(gugur_utama), "\n")
+cat("Baris digugurkan (manual)  :", length(gugur_manual), "\n")
+cat("Baris akhir (data utama)   :", nrow(df_utama), "\n")
+cat("Baris akhir (kepekaan)     :", nrow(df_alt), "\n")
+cat("Baris pencilan bertanda    :", sum(df_unik$bendera_pencilan), "(hanya yang disahkan digugurkan)\n")
+cat("Fail data utama            :", laluan_keluar, "\n")
+cat("Fail kepekaan              :", laluan_sensitiviti, "dan", laluan_tanpa_penc, "\n")
+cat("Folder semakan dan jadual  :", folder_keluar, "\n")
+cat("=============================================================\n")
+
+# =============================================================================
+# FASA 3 : ANALISIS DATA EKSPLORATORI (EDA) - HARTANAH KUALA LUMPUR (NAPIC)
+# Skrip 1 daripada 4
+# Fail data : Dataset_Hartanah_KL_OneHot_Bersih.csv  (keluaran FASA 2.1 :
+#             selepas pembetulan skim, pengguguran baris ralat yang disahkan, dan
+#             strategi pendua "kekal")
+#
+# Struktur fail input:
+#   - lajur label : mukim, skim, jenis_bangunan_jenis_tanaman, kumpulan_jenis,
+#                   id_kumpulan, tarikh_penilaian (audit sahaja, bukan peramal)
+#   - berangka    : harga_balasan, log_harga, luas_lot_bangunan, log_luas,
+#                   luas_lot, log_luas_lot, bilangan_tingkat_atas_tanah
+#   - lajur dummy : mukim_*, skim_*, jenis_*, kumpulan_* (SEMUA aras, tanpa gabungan;
+#                   lajur dummy yang kesemuanya sifar telah dibuang oleh Fasa 2.1)
+#
+# URUTAN KERJA
+#   Fasa 2 (pra-pemprosesan) -> Fasa 2.1 (pra-EDA) -> Fasa 3 (skrip ini)
+#   -> Fasa 4 (pembahagian data) -> Fasa 5 (RFE) -> Fasa 6 dan Fasa 7 (pemodelan)
+#
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# 0. TETAPAN, PAKEJ
+# -----------------------------------------------------------------------------
+FAIL_DATA    <- "Dataset_Hartanah_KL_OneHot_Bersih.csv"   # keluaran Fasa 2.1 versi 2
+TOP_SKIM     <- 15        # bilangan skim yang dipaparkan dalam carta
+
+pakej <- c("tidyverse", "skimr", "moments", "scales", "corrplot", "patchwork")
+baru  <- pakej[!(pakej %in% installed.packages()[, "Package"])]
+if (length(baru) > 0) install.packages(baru)
+invisible(lapply(pakej, library, character.only = TRUE))
+
+options(scipen = 999)
+set.seed(2026)
+dir.create("output_EDA", showWarnings = FALSE)
+
+tema_eda <- theme_minimal(base_size = 12, base_family = "serif") +
+  theme(plot.title = element_text(face = "bold", hjust = 0.5),
+        plot.subtitle = element_text(hjust = 0.5),
+        panel.grid.minor = element_blank())
+theme_set(tema_eda)
+
+simpan <- function(g, nama, w = 9, h = 6) {
+  ggsave(file.path("output_EDA", paste0(nama, ".png")), g,
+         width = w, height = h, dpi = 300, bg = "white")
+}
+
+# -----------------------------------------------------------------------------
+# 1. IMPORT DAN SEMAKAN FAIL ONE-HOT GLOBAL
+# -----------------------------------------------------------------------------
+if (!file.exists(FAIL_DATA)) {
+  stop("Fail tidak dijumpai: ", FAIL_DATA, "\nJalankan Fasa 2.1 (pra-EDA) dahulu dan jalankan skrip ini dari folder yang sama. ",
+       "Direktori kerja semasa: ", getwd())
+}
+data <- read_csv(FAIL_DATA, show_col_types = FALSE)
+
+lajur_wajib <- c("mukim", "skim", "jenis_bangunan_jenis_tanaman", "kumpulan_jenis",
+                 "harga_balasan", "luas_lot_bangunan", "bilangan_tingkat_atas_tanah",
+                 "luas_lot")
+hilang_lajur <- setdiff(lajur_wajib, names(data))
+if (length(hilang_lajur) > 0) {
+  stop("Lajur wajib tiada dalam fail: ", paste(hilang_lajur, collapse = ", "),
+       "\nPastikan fail ialah keluaran Fasa 2.1 versi 2 (lajur label dan luas_lot disertakan).")
+}
+
+# Semakan integriti blok dummy (dibuat sebelum penamaan semula)
+semua_label <- c("mukim", "skim", "jenis_bangunan_jenis_tanaman", "kumpulan_jenis")
+semak_blok <- function(df, awalan) {
+  lajur <- setdiff(grep(paste0("^", awalan, "_"), names(df), value = TRUE), semua_label)
+  if (length(lajur) == 0) {
+    cat(sprintf("%-9s: tiada lajur dummy dalam fail (dilangkau)\n", awalan))
+    return(character(0))
+  }
+  jum <- rowSums(df[, lajur])
+  cat(sprintf("%-9s: %3d lajur dummy | baris dengan tepat satu '1': %s\n",
+              awalan, length(lajur), percent(mean(jum == 1), accuracy = 0.1)))
+  if (any(jum > 1)) warning("Blok '", awalan, "' mempunyai baris dengan lebih daripada satu '1'.")
+  if (any(jum == 0)) message("Nota: blok '", awalan, "' ada baris tanpa '1' ",
+                             "(biasa jika Fasa 2 menggunakan k-1 dengan aras rujukan).")
+  lajur
+}
+cat("\n----- Semakan integriti one-hot -----\n")
+lajur_blok  <- map(c("mukim", "skim", "jenis", "kumpulan"), ~ semak_blok(data, .x))
+lajur_dummy <- unlist(lajur_blok)
+
+# Namakan semula pemboleh ubah supaya ringkas
+aturan_kumpulan <- c("Kondominium", "Teres/Kluster/Town House", "Pangsapuri",
+                     "Flat Kos Rendah", "Flat", "Rumah Sesebuah/Berkembar", "Teres Mewah")
+if (!all(data$kumpulan_jenis %in% aturan_kumpulan)) {
+  stop("kumpulan_jenis mengandungi nilai di luar 7 kumpulan: ",
+       paste(setdiff(unique(data$kumpulan_jenis), aturan_kumpulan), collapse = ", "))
+}
+
+data <- data %>%
+  rename(luas    = luas_lot_bangunan,
+         tingkat = bilangan_tingkat_atas_tanah,
+         jenis   = jenis_bangunan_jenis_tanaman,
+         harga   = harga_balasan) %>%
+  mutate(across(c(mukim, skim, jenis), as.factor),
+         kumpulan_jenis = factor(kumpulan_jenis, levels = aturan_kumpulan))
+
+# Lajur inti untuk paparan (lajur dummy tidak dipaparkan)
+lajur_inti <- c("mukim", "skim", "luas", "tingkat", "jenis", "harga",
+                "kumpulan_jenis")
+data_inti <- select(data, all_of(lajur_inti))
+data_inti
+
+# -----------------------------------------------------------------------------
+# 1b. KEKERAPAN SKIM (untuk rujukan keputusan pada fasa pembahagian data)
+# -----------------------------------------------------------------------------
+cat("\n===== 1b. KEKERAPAN SKIM =====\n")
+kekerapan_skim <- data %>% count(skim, sort = TRUE) %>%
+  mutate(peratus_kumulatif = cumsum(n) / sum(n))
+cat("Bilangan skim:", nlevels(data$skim), "\n")
+cat("Liputan", TOP_SKIM, "skim teratas:",
+    percent(kekerapan_skim$peratus_kumulatif[TOP_SKIM], accuracy = 0.1), "\n")
+cat("Skim dengan kurang daripada 5 pemerhatian:", sum(kekerapan_skim$n < 5),
+    "daripada", nrow(kekerapan_skim), "\n")
+write_csv(kekerapan_skim, "output_EDA/kekerapan_skim.csv")
+
+# TAFSIRAN: Jika liputan 15 skim teratas rendah, mengekalkan hanya skim teratas
+# dan menggabungkan selebihnya tidak membantu pemodelan. Keputusan pengendalian
+# skim (pengekodan sasaran atau digugurkan) dibuat selepas pembahagian data,
+# menggunakan set latihan sahaja.
+
+# -----------------------------------------------------------------------------
+# 2. STRUKTUR DAN KUALITI DATA
+# -----------------------------------------------------------------------------
+cat("\n===== 2. STRUKTUR DATA =====\n")
+cat("Bilangan pemerhatian :", nrow(data), "\n")
+cat("Bilangan lajur fail  :", ncol(data), "(termasuk", length(lajur_dummy), "lajur dummy)\n\n")
+glimpse(data_inti)
+head(data_inti, 10)
+
+cat("\n----- Nilai Hilang (lajur inti) -----\n")
+hilang <- data_inti %>%
+  summarise(across(everything(), ~ sum(is.na(.)))) %>%
+  pivot_longer(everything(), names_to = "pemboleh_ubah", values_to = "bil_hilang") %>%
+  mutate(peratus = round(bil_hilang / nrow(data) * 100, 2))
+print(hilang)
+
+cat("\n----- Rekod Sama pada Enam Lajur Kunci -----\n")
+kunci6 <- c("mukim", "skim", "luas", "tingkat", "jenis", "harga")
+bil_pendua <- sum(duplicated(select(data, all_of(kunci6))))
+cat("Bilangan baris lebihan (sama pada enam lajur kunci):", bil_pendua,
+    sprintf("(%.2f%%)\n", bil_pendua / nrow(data) * 100))
+cat("Jangkaan: kira-kira 124 hingga 125 baris. Fasa 2.1 versi 2 menggunakan strategi\n",
+    "'kekal': baris yang sama pada enam lajur kunci tetapi berbeza tarikh_penilaian\n",
+    "dikekalkan sebagai transaksi berasingan. Baris yang sama pada semua lajur,\n",
+    "termasuk tarikh, sudah digugurkan pada Fasa 2.\n", sep = "")
+
+if ("tarikh_penilaian" %in% names(data)) {
+  kumpulan_sama <- data %>%
+    group_by(across(all_of(kunci6))) %>%
+    filter(n() > 1) %>%
+    summarise(bil_baris = n(), tarikh_unik = n_distinct(tarikh_penilaian), .groups = "drop")
+  cat("Kumpulan baris sama (>= 2 baris)                 :", nrow(kumpulan_sama), "\n")
+  cat("Kumpulan yang kesemua barisnya berbeza tarikh      :",
+      sum(kumpulan_sama$tarikh_unik == kumpulan_sama$bil_baris), "\n")
+  write_csv(kumpulan_sama, "output_EDA/kumpulan_sama_enam_lajur.csv")
+  cat("Julat tarikh_penilaian (audit sahaja, bukan peramal):",
+      format(min(data$tarikh_penilaian)), "hingga", format(max(data$tarikh_penilaian)), "\n")
+}
+cat("Baris yang berkongsi enam lajur kunci mesti kekal dalam set latihan ATAU set uji\n",
+    "yang sama (pembahagian berkumpulan pada Fasa 4).\n", sep = "")
+
+cat("\n----- Semakan Nilai Tidak Munasabah -----\n")
+cat("Luas <= 0       :", sum(data$luas <= 0), "\n")
+cat("Luas lot <= 0   :", sum(data$luas_lot <= 0), "\n")
+cat("Harga <= 0      :", sum(data$harga <= 0), "\n")
+cat("Tingkat < 1     :", sum(data$tingkat < 1), "\n")
+
+cat("\n----- Bilangan Kategori -----\n")
+cat("Mukim :", nlevels(data$mukim), "\n")
+cat("Skim  :", nlevels(data$skim), "\n")
+cat("Jenis :", nlevels(data$jenis), "\n")
+cat("Kumpulan jenis:", nlevels(data$kumpulan_jenis), "\n")
+
+# TAFSIRAN: Nyatakan bilangan pemerhatian akhir (selepas Fasa 2 dan Fasa 2.1)
+# daripada output di atas, bersama bilangan baris yang digugurkan pada setiap
+# langkah (rujuk pra_eda_ringkasan.csv dan baris_digugurkan.csv). Jika tiada
+# nilai hilang dikesan pada lajur utama, tiada imputasi diperlukan. Rekod yang
+# sama pada enam lajur kunci tetapi berbeza tarikh dikekalkan sebagai transaksi
+# berasingan (strategi 'kekal'); analisis kepekaan dengan strategi 'tepat'
+# (fail _sensitiviti Fasa 2.1) menilai kesannya terhadap kesimpulan. Maksud
+# sebenar 'tarikh penilaian' perlu disahkan dengan penyelia atau NAPIC.
+
+# -----------------------------------------------------------------------------
+# 3. STATISTIK DESKRIPTIF PEMBOLEH UBAH BERANGKA
+# -----------------------------------------------------------------------------
+cat("\n===== 3. STATISTIK DESKRIPTIF =====\n")
+skimr::skim(data_inti)
+
+statistik <- function(x) {
+  tibble(
+    n        = length(x),
+    min      = min(x),
+    Q1       = unname(quantile(x, 0.25)),
+    median   = median(x),
+    purata   = mean(x),
+    Q3       = unname(quantile(x, 0.75)),
+    maks     = max(x),
+    sisihan_piawai = sd(x),
+    CV_peratus = sd(x) / mean(x) * 100,
+    IQR      = IQR(x),
+    kepencongan = skewness(x),
+    kurtosis = kurtosis(x)
+  )
+}
+
+jadual_deskriptif <- bind_rows(
+  luas     = statistik(data$luas),
+  luas_lot = statistik(data$luas_lot),
+  tingkat  = statistik(data$tingkat),
+  harga    = statistik(data$harga),
+  .id = "pemboleh_ubah"
+) %>% mutate(across(where(is.numeric), ~ round(., 2)))
+
+print(as.data.frame(jadual_deskriptif))
+write_csv(jadual_deskriptif, "output_EDA/statistik_deskriptif.csv")
+
+# TAFSIRAN: Bandingkan min dan median harga serta nilai kepencongan daripada
+# jadual di atas. Jika median jauh lebih rendah daripada min dan kepencongan
+# positif tinggi, taburan menjulur panjang ke kanan akibat segelintir transaksi
+# bernilai sangat tinggi. Perhatikan bahawa baris ralat harga ekstrem telah
+# digugurkan pada Fasa 2.1, maka ekor kanan lebih rendah berbanding data sebelum
+# pembersihan. Jika luas turut mencong ke kanan, median lebih sesuai sebagai
+# ukuran kecenderungan memusat bagi harga dan luas. Luas lot (tanah) biasanya
+# lebih mencong daripada luas bangunan kerana rumah sesebuah mempunyai lot besar.
+# Nilaikan kesimetrian bilangan tingkat daripada kepencongannya.
+
+# -----------------------------------------------------------------------------
+# 4. TABURAN PEMBOLEH UBAH BERANGKA
+# -----------------------------------------------------------------------------
+cat("\n===== 4. TABURAN =====\n")
+
+g_harga <- ggplot(data, aes(harga)) +
+  geom_histogram(bins = 60, fill = "#2C7FB8", colour = "white") +
+  scale_x_continuous(labels = label_number(scale = 1e-6, suffix = " juta")) +
+  labs(title = "Taburan Harga Balasan (Skala Asal)",
+       x = "Harga balasan (RM)", y = "Kekerapan")
+
+g_luas <- ggplot(data, aes(luas)) +
+  geom_histogram(bins = 60, fill = "#41AB5D", colour = "white") +
+  labs(title = "Taburan Luas Lot Bangunan (Skala Asal)",
+       x = "Luas (meter persegi)", y = "Kekerapan")
+
+g_tingkat <- ggplot(data, aes(tingkat)) +
+  geom_histogram(binwidth = 2, fill = "#F16913", colour = "white") +
+  labs(title = "Taburan Bilangan Tingkat",
+       x = "Bilangan tingkat", y = "Kekerapan")
+
+g_asal <- (g_harga | g_luas) / g_tingkat
+print(g_asal)
+simpan(g_asal, "01_taburan_asal", 12, 8)
+
+# log_harga dan log_luas sudah ada dalam fail; dikira semula untuk kepastian
+data <- data %>% mutate(log_harga = log(harga), log_luas = log(luas))
+
+g_lh <- ggplot(data, aes(log_harga)) +
+  geom_histogram(bins = 50, fill = "#2C7FB8", colour = "white") +
+  labs(title = "Taburan log(Harga)", x = "log(Harga)", y = "Kekerapan")
+
+g_ll <- ggplot(data, aes(log_luas)) +
+  geom_histogram(bins = 50, fill = "#41AB5D", colour = "white") +
+  labs(title = "Taburan log(Luas)", x = "log(Luas)", y = "Kekerapan")
+
+g_log <- g_lh | g_ll
+print(g_log)
+simpan(g_log, "02_taburan_log", 12, 5)
+
+cat("Kepencongan harga (asal)   :", round(skewness(data$harga), 3), "\n")
+cat("Kepencongan harga (log)    :", round(skewness(data$log_harga), 3), "\n")
+cat("Kepencongan luas (asal)    :", round(skewness(data$luas), 3), "\n")
+cat("Kepencongan luas (log)     :", round(skewness(data$log_luas), 3), "\n")
+
+qq_plot <- function(x, tajuk) {
+  ggplot(tibble(x = x), aes(sample = x)) +
+    stat_qq(colour = "#2C7FB8", alpha = 0.5) +
+    stat_qq_line(colour = "red") +
+    labs(title = tajuk, x = "Kuantil teori", y = "Kuantil sampel")
+}
+g_qq <- qq_plot(data$harga, "Q-Q: Harga") | qq_plot(data$log_harga, "Q-Q: log(Harga)")
+print(g_qq)
+simpan(g_qq, "03_qq_harga", 12, 5)
+
+# TAFSIRAN: Histogram skala asal biasanya menunjukkan majoriti transaksi
+# tertumpu pada julat harga rendah hingga sederhana dengan ekor kanan panjang.
+# Bandingkan kepencongan harga asal dengan harga log daripada output di atas;
+# jika kepencongan menurun dengan ketara dan plot Q-Q menghampiri garis rujukan
+# (kecuali di hujung ekor), transformasi log wajar dipertimbangkan dalam
+# pemodelan (terutamanya model hedonik log-linear) bagi menstabilkan varians dan
+# menghampiri andaian kenormalan reja.
+
+# -----------------------------------------------------------------------------
+# 5. PENGESANAN NILAI TERPENCIL (KAEDAH IQR)
+# -----------------------------------------------------------------------------
+cat("\n===== 5. NILAI TERPENCIL =====\n")
+kesan_outlier <- function(x) {
+  q1 <- quantile(x, 0.25); q3 <- quantile(x, 0.75); iqr <- q3 - q1
+  had_bawah <- unname(q1 - 1.5 * iqr); had_atas <- unname(q3 + 1.5 * iqr)
+  tibble(had_bawah = had_bawah, had_atas = had_atas,
+         bil_outlier = sum(x < had_bawah | x > had_atas),
+         peratus = round(mean(x < had_bawah | x > had_atas) * 100, 2))
+}
+jadual_outlier <- bind_rows(
+  luas = kesan_outlier(data$luas),
+  luas_lot = kesan_outlier(data$luas_lot),
+  tingkat = kesan_outlier(data$tingkat),
+  harga = kesan_outlier(data$harga),
+  .id = "pemboleh_ubah")
+print(as.data.frame(jadual_outlier))
+write_csv(jadual_outlier, "output_EDA/nilai_terpencil.csv")
+
+kotak <- function(v, tajuk, warna) {
+  ggplot(data, aes(y = .data[[v]])) +
+    geom_boxplot(fill = warna, outlier.colour = "red", outlier.alpha = 0.4) +
+    labs(title = tajuk, y = NULL) +
+    theme(axis.text.x = element_blank())
+}
+g_kotak <- kotak("harga", "Kotak Plot Harga", "#9ECAE1") |
+  kotak("luas", "Kotak Plot Luas", "#A1D99B") |
+  kotak("tingkat", "Kotak Plot Tingkat", "#FDAE6B")
+print(g_kotak)
+simpan(g_kotak, "04_kotak_plot", 12, 5)
+
+cat("\nLima transaksi dengan harga tertinggi:\n")
+print(data %>% arrange(desc(harga)) %>%
+        select(mukim, skim, jenis, luas, luas_lot, tingkat, harga) %>% head(5))
+
+# TAFSIRAN: Laporkan bilangan dan peratusan nilai terpencil IQR bagi harga dan
+# luas daripada jadual di atas. Nilai terpencil ini kebanyakannya mewakili
+# hartanah mewah seperti banglo dan rumah sesebuah, yang merupakan transaksi sah
+# dan bukan ralat kemasukan data. Baris yang disahkan ralat (harga tidak
+# konsisten dengan luas, atau bukan harga satu unit) telah digugurkan secara
+# berasaskan peraturan pada Fasa 2.1 (rujuk baris_digugurkan.csv), manakala
+# segmen sah seperti rumah mewah dan flat PPR dikekalkan. Pembuangan secara
+# automatik tidak disarankan; pendekatan yang lebih wajar ialah transformasi log
+# atau model teguh (robust).
+
+# -----------------------------------------------------------------------------
+# 6. ANALISIS PEMBOLEH UBAH KATEGORI
+# -----------------------------------------------------------------------------
+cat("\n===== 6. PEMBOLEH UBAH KATEGORI =====\n")
+
+# 6.1 Mukim (aras asal)
+jadual_mukim <- data %>%
+  group_by(mukim) %>%
+  summarise(bil = n(), peratus = round(n() / nrow(data) * 100, 2),
+            median_harga = median(harga), purata_harga = mean(harga),
+            median_luas = median(luas), .groups = "drop") %>%
+  arrange(desc(bil))
+print(as.data.frame(jadual_mukim))
+write_csv(jadual_mukim, "output_EDA/ringkasan_mukim.csv")
+
+g_mukim <- data %>% count(mukim) %>%
+  ggplot(aes(reorder(mukim, n), n)) +
+  geom_col(fill = "#2C7FB8") +
+  geom_text(aes(label = n), hjust = -0.2, family = "serif") +
+  coord_flip() + expand_limits(y = max(table(data$mukim)) * 1.1) +
+  labs(title = "Bilangan Transaksi mengikut Mukim", x = NULL, y = "Bilangan")
+print(g_mukim)
+simpan(g_mukim, "05_bilangan_mukim")
+
+# 6.2 Jenis bangunan (24 aras, dikekalkan)
+jadual_jenis <- data %>%
+  group_by(jenis) %>%
+  summarise(bil = n(), peratus = round(n() / nrow(data) * 100, 2),
+            median_harga = median(harga), median_luas = median(luas),
+            .groups = "drop") %>%
+  arrange(desc(bil))
+print(as.data.frame(jadual_jenis), row.names = FALSE)
+write_csv(jadual_jenis, "output_EDA/ringkasan_jenis.csv")
+cat("\nAras jenis bangunan dengan kurang daripada 5 pemerhatian:",
+    sum(jadual_jenis$bil < 5), "\n")
+
+g_jenis <- data %>% count(jenis) %>%
+  ggplot(aes(reorder(jenis, n), n)) +
+  geom_col(fill = "#41AB5D") +
+  coord_flip() +
+  labs(title = "Bilangan Transaksi mengikut Jenis Bangunan", x = NULL, y = "Bilangan")
+print(g_jenis)
+simpan(g_jenis, "06_bilangan_jenis", 10, 8)
+
+# 6.3 Skim: carta 15 teratas (paparan carta sahaja)
+top_skim <- kekerapan_skim %>% head(TOP_SKIM)
+print(top_skim)
+
+g_skim <- ggplot(top_skim, aes(reorder(skim, n), n)) +
+  geom_col(fill = "#F16913") + coord_flip() +
+  labs(title = paste(TOP_SKIM, "Skim Perumahan dengan Transaksi Terbanyak"),
+       x = NULL, y = "Bilangan")
+print(g_skim)
+simpan(g_skim, "07_top15_skim", 10, 7)
+
+# 6.4 Lajur dummy yang sangat jarang (kurang daripada 5 pemerhatian)
+if (length(lajur_dummy) > 0) {
+  bil_dummy <- tibble(lajur = lajur_dummy, bil_satu = colSums(data[, lajur_dummy])) %>%
+    mutate(blok = sub("_.*$", "", lajur))
+  ringkasan_dummy <- bil_dummy %>%
+    group_by(blok) %>%
+    summarise(bil_lajur = n(), kurang_5 = sum(bil_satu < 5),
+              kurang_10 = sum(bil_satu < 10), kurang_20 = sum(bil_satu < 20),
+              .groups = "drop")
+  cat("\nRingkasan lajur dummy yang jarang, mengikut blok:\n")
+  print(as.data.frame(ringkasan_dummy), row.names = FALSE)
+  write_csv(ringkasan_dummy, "output_EDA/ringkasan_dummy_jarang.csv")
+  write_csv(arrange(bil_dummy, bil_satu), "output_EDA/bilangan_per_lajur_dummy.csv")
+}
+
+# TAFSIRAN: Nyatakan mukim dengan bilangan transaksi tertinggi dan jenis
+# bangunan yang mendominasi komposisi (rujuk jadual_mukim dan jadual_jenis di
+# atas). Bilangan skim berbeza (rujuk bahagian 1b) menunjukkan pemboleh ubah
+# skim berkardinaliti tinggi, maka keputusan gabungan aras jarang dibuat selepas
+# pembahagian data menggunakan set latihan.
+
+# -----------------------------------------------------------------------------
+# 7. PERBANDINGAN HARGA MENGIKUT KATEGORI
+# -----------------------------------------------------------------------------
+cat("\n===== 7. HARGA MENGIKUT KATEGORI =====\n")
+
+g_box_mukim <- ggplot(data, aes(reorder(mukim, harga, median), harga)) +
+  geom_boxplot(fill = "#9ECAE1", outlier.alpha = 0.3) +
+  scale_y_log10(labels = label_number(scale = 1e-6, suffix = " juta")) +
+  coord_flip() +
+  labs(title = "Harga Balasan mengikut Mukim (Skala Log)",
+       x = NULL, y = "Harga (RM, skala log)")
+print(g_box_mukim)
+simpan(g_box_mukim, "08_harga_mukim", 10, 6)
+
+g_box_jenis <- ggplot(data, aes(reorder(jenis, harga, median), harga)) +
+  geom_boxplot(fill = "#A1D99B", outlier.alpha = 0.3) +
+  scale_y_log10(labels = label_number(scale = 1e-6, suffix = " juta")) +
+  coord_flip() +
+  labs(title = "Harga Balasan mengikut Jenis Bangunan (Skala Log)",
+       x = NULL, y = "Harga (RM, skala log)")
+print(g_box_jenis)
+simpan(g_box_jenis, "09_harga_jenis", 11, 9)
+
+cat("\nUjian Kruskal-Wallis: Harga mengikut Mukim\n")
+kw_mukim <- kruskal.test(harga ~ mukim, data = data)
+print(kw_mukim)
+cat("\nUjian Kruskal-Wallis: Harga mengikut Jenis Bangunan\n")
+kw_jenis <- kruskal.test(harga ~ jenis, data = data)
+print(kw_jenis)
+cat("\nUjian Kruskal-Wallis: Harga mengikut Kumpulan Jenis Bangunan\n")
+kw_kump <- kruskal.test(harga ~ kumpulan_jenis, data = data)
+print(kw_kump)
+
+eps2 <- function(kw, n) as.numeric(kw$statistic) / (n - 1)
+cat("\nSaiz kesan (epsilon^2) Mukim   :", round(eps2(kw_mukim, nrow(data)), 3), "\n")
+cat("Saiz kesan (epsilon^2) Jenis   :", round(eps2(kw_jenis, nrow(data)), 3), "\n")
+cat("Saiz kesan (epsilon^2) Kumpulan:", round(eps2(kw_kump, nrow(data)), 3), "\n")
+
+# TAFSIRAN: Rujuk jadual_mukim dan jadual_jenis untuk mukim dan jenis dengan
+# median harga tertinggi dan terendah. Mukim berpemerhatian sedikit perlu
+# ditafsir dengan berhati-hati kerana saiz sampel kecil. Ujian Kruskal-Wallis
+# yang signifikan (p < 0.05) menolak hipotesis nul bahawa taburan harga adalah
+# sama merentasi kumpulan; saiz kesan epsilon kuasa dua digunakan untuk menilai
+# kekuatan perbezaan tersebut. Ambil perhatian bahawa baris yang dikekalkan
+# daripada kumpulan sama enam lajur kunci tidak bebas sepenuhnya.
+
+# -----------------------------------------------------------------------------
+# 8. HUBUNGAN ANTARA PEMBOLEH UBAH BERANGKA
+# -----------------------------------------------------------------------------
+cat("\n===== 8. KORELASI =====\n")
+nombor <- data %>% select(luas, tingkat, harga)
+
+kor_pearson  <- cor(nombor, method = "pearson")
+kor_spearman <- cor(nombor, method = "spearman")
+cat("Korelasi Pearson:\n");  print(round(kor_pearson, 3))
+cat("\nKorelasi Spearman:\n"); print(round(kor_spearman, 3))
+
+cat("\nKorelasi Pearson log(Luas) dengan log(Harga):",
+    round(cor(data$log_luas, data$log_harga), 3), "\n")
+
+# Spearman berasaskan pangkat (rank). Transformasi log ialah transformasi
+# monotonik yang tidak mengubah susunan pangkat, maka Spearman bagi
+# log(Luas)-log(Harga) SAMA dengan Spearman bagi Luas-Harga. Jadual ini
+# menunjukkan perbandingan tersebut.
+kor_ringkas <- tibble(
+  pasangan = c("Luas vs Harga (skala asal)", "log(Luas) vs log(Harga)"),
+  pearson  = c(cor(data$luas, data$harga),
+               cor(data$log_luas, data$log_harga)),
+  spearman = c(cor(data$luas, data$harga, method = "spearman"),
+               cor(data$log_luas, data$log_harga, method = "spearman"))
+) %>% mutate(across(where(is.numeric), ~ round(., 3)))
+cat("\nPerbandingan Pearson dan Spearman (skala asal vs log):\n")
+print(as.data.frame(kor_ringkas))
+write_csv(kor_ringkas, "output_EDA/korelasi_asal_vs_log.csv")
+
+cat("\nUjian korelasi Spearman (Luas vs Harga):\n")
+print(cor.test(data$luas, data$harga, method = "spearman", exact = FALSE))
+
+png("output_EDA/10_korelasi.png", width = 2400, height = 1100, res = 300)
+par(mfrow = c(1, 2))
+corrplot(kor_pearson, method = "color", type = "upper", addCoef.col = "black",
+         tl.col = "black", title = "Pearson", mar = c(0, 0, 2, 0))
+corrplot(kor_spearman, method = "color", type = "upper", addCoef.col = "black",
+         tl.col = "black", title = "Spearman", mar = c(0, 0, 2, 0))
+dev.off()
+
+g_sera1 <- ggplot(data, aes(luas, harga)) +
+  geom_point(alpha = 0.3, colour = "#2C7FB8") +
+  geom_smooth(method = "lm", formula = y ~ x, colour = "red", se = FALSE) +
+  scale_y_continuous(labels = label_number(scale = 1e-6, suffix = " juta")) +
+  labs(title = "Harga lwn Luas (Skala Asal)", x = "Luas (m persegi)", y = "Harga (RM)")
+
+g_sera2 <- ggplot(data, aes(log_luas, log_harga)) +
+  geom_point(alpha = 0.3, colour = "#41AB5D") +
+  geom_smooth(method = "lm", formula = y ~ x, colour = "red", se = FALSE) +
+  labs(title = "log(Harga) lwn log(Luas)", x = "log(Luas)", y = "log(Harga)")
+
+g_sera <- g_sera1 | g_sera2
+print(g_sera)
+simpan(g_sera, "11_serakan_luas_harga", 12, 5)
+
+g_sera3 <- ggplot(data, aes(tingkat, harga)) +
+  geom_point(alpha = 0.3, colour = "#F16913") +
+  scale_y_log10(labels = label_number(scale = 1e-6, suffix = " juta")) +
+  geom_smooth(method = "loess", formula = y ~ x, colour = "red", se = FALSE) +
+  labs(title = "Harga lwn Bilangan Tingkat", x = "Bilangan tingkat", y = "Harga (RM, skala log)")
+print(g_sera3)
+simpan(g_sera3, "12_serakan_tingkat_harga")
+
+# TAFSIRAN: Bandingkan korelasi Spearman dan Pearson antara luas dan harga
+# daripada jadual di atas. Pearson terjejas oleh nilai terpencil dan hubungan
+# tidak linear, maka Spearman biasanya lebih tinggi. Korelasi log-log yang lebih
+# tinggi daripada Pearson skala asal menyokong spesifikasi model log-log.
+# Bilangan tingkat mungkin hampir tidak berkorelasi dengan harga secara
+# keseluruhan; ini munasabah kerana nilainya mencampurkan bangunan bertingkat
+# tinggi (kondominium) dengan rumah landed (1 hingga 3 tingkat), maka kesannya
+# perlu ditafsir bersama jenis bangunan dan bukan secara bersendirian (lihat 8b).
+
+# -----------------------------------------------------------------------------
+# 8b. HUBUNGAN MENGIKUT KUMPULAN JENIS BANGUNAN
+# -----------------------------------------------------------------------------
+# Korelasi keseluruhan boleh mengelirukan kerana mencampurkan kumpulan yang
+# berbeza sifat. "Bilangan tingkat" bagi kondominium/pangsapuri/flat ialah
+# ketinggian bangunan (1 hingga puluhan), manakala bagi rumah landed ia 1 hingga
+# 3 tingkat dan harganya lebih tinggi. Percampuran ini boleh menghapuskan atau
+# membalikkan hubungan sebenar dalam setiap kumpulan.
+cat("\n===== 8b. KORELASI MENGIKUT KUMPULAN JENIS BANGUNAN =====\n")
+
+tafsir_rho <- function(r) {
+  case_when(is.na(r)       ~ "tidak dapat dikira",
+            abs(r) < 0.1   ~ "boleh diabaikan",
+            abs(r) < 0.3   ~ "lemah",
+            abs(r) < 0.5   ~ "sederhana",
+            TRUE           ~ "kuat")   # garis panduan kasar, bukan peraturan mutlak
+}
+
+kor_ikut_kumpulan <- function(pemboleh) {
+  data %>%
+    group_by(kumpulan_jenis) %>%
+    group_modify(~ {
+      x  <- .x[[pemboleh]]
+      y  <- .x[["harga"]]
+      ok <- nrow(.x) >= 5 && n_distinct(x) >= 2
+      ct <- if (ok) suppressWarnings(cor.test(x, y, method = "spearman", exact = FALSE)) else NULL
+      tibble(n = nrow(.x), min = min(x), maks = max(x), bil_nilai_unik = n_distinct(x),
+             rho = if (ok) unname(ct[["estimate"]]) else NA_real_,
+             p   = if (ok) ct[["p.value"]] else NA_real_)
+    }) %>%
+    ungroup() %>%
+    mutate(p_laras_holm = p.adjust(p, method = "holm"),   # 7 ujian serentak
+           kekuatan     = tafsir_rho(rho),
+           rho          = round(rho, 3),
+           p            = signif(p, 3),
+           p_laras_holm = signif(p_laras_holm, 3))
+}
+
+kor_tingkat <- kor_ikut_kumpulan("tingkat")
+kor_luas    <- kor_ikut_kumpulan("luas")
+
+cat("\nSpearman: Bilangan tingkat vs Harga, mengikut kumpulan\n")
+print(as.data.frame(kor_tingkat), row.names = FALSE)
+cat("\nSpearman: Luas vs Harga, mengikut kumpulan\n")
+print(as.data.frame(kor_luas), row.names = FALSE)
+write_csv(kor_tingkat, "output_EDA/korelasi_tingkat_harga_ikut_kumpulan.csv")
+write_csv(kor_luas,    "output_EDA/korelasi_luas_harga_ikut_kumpulan.csv")
+
+label_rho <- kor_tingkat %>%
+  mutate(label = if_else(is.na(rho), paste0("n = ", n),
+                         sprintf("rho = %.2f\nn = %d", rho, n)))
+
+g_tingkat_kump <- ggplot(data, aes(tingkat, harga)) +
+  geom_jitter(width = 0.15, height = 0, alpha = 0.3, colour = "#F16913") +
+  geom_smooth(method = "lm", formula = y ~ x, colour = "red", se = FALSE) +
+  geom_text(data = label_rho, aes(x = -Inf, y = Inf, label = label),
+            hjust = -0.1, vjust = 1.3, size = 3.3, family = "serif",
+            inherit.aes = FALSE) +
+  facet_wrap(~ kumpulan_jenis, scales = "free_x", ncol = 3) +
+  scale_y_log10(labels = label_number(scale = 1e-6, suffix = " juta")) +
+  labs(title = "Harga lwn Bilangan Tingkat mengikut Kumpulan Jenis Bangunan",
+       subtitle = "Garis merah: padanan linear pada log(Harga); rho = korelasi Spearman",
+       x = "Bilangan tingkat", y = "Harga (RM, skala log)")
+print(g_tingkat_kump)
+simpan(g_tingkat_kump, "12b_serakan_tingkat_ikut_kumpulan", 13, 9)
+
+# TAFSIRAN (isi selepas menyemak jadual dan carta di atas): Korelasi
+# keseluruhan antara tingkat dan harga boleh hampir sifar, tetapi ini hasil
+# percampuran kumpulan. Dalam kumpulan bertingkat tinggi (Kondominium,
+# Pangsapuri, Flat), nyatakan arah dan kekuatan rho; ingat bahawa tingkat di sini
+# mewakili ketinggian bangunan, bukan aras unit. Dalam kumpulan landed (Teres,
+# Rumah Sesebuah/Berkembar, Teres Mewah), julat tingkat sempit (1 hingga 3)
+# sehingga korelasi kurang boleh dipercayai. Kumpulan dengan n yang kecil (semak
+# lajur n dalam jadual) mempunyai anggaran rho yang tidak stabil. Rujuk
+# p_laras_holm (pelarasan bagi 7 ujian) apabila membuat kesimpulan, dan elakkan
+# menafsir hubungan ini sebagai sebab-akibat.
+
+# -----------------------------------------------------------------------------
+# 8c. LUAS LOT (KELUASAN TANAH) BERBANDING LUAS BANGUNAN
+# -----------------------------------------------------------------------------
+# luas_lot ialah keluasan lot (tanah bagi hartanah bertanah). Bagi strata ia
+# hampir sama dengan luas bangunan, maka ia hanya membawa maklumat tambahan bagi
+# kumpulan Landed. Semua analisis di sini DESKRIPTIF.
+cat("\n===== 8c. LUAS LOT vs LUAS BANGUNAN =====\n")
+
+kumpulan_landed <- c("Teres/Kluster/Town House", "Rumah Sesebuah/Berkembar", "Teres Mewah")
+data <- data %>%
+  mutate(kategori_hartanah = factor(if_else(kumpulan_jenis %in% kumpulan_landed, "Landed", "Strata"),
+                                    levels = c("Strata", "Landed")),
+         log_luas_lot = log(luas_lot),
+         nisbah_lot   = luas_lot / luas)       # luas lot / luas bangunan
+
+stopifnot(all(is.finite(data$log_luas_lot)))
+
+# --- (a) Ringkasan mengikut kumpulan jenis dan kategori ---
+cat("\n(a) Luas lot berbanding luas bangunan mengikut kumpulan jenis\n")
+jadual_lot <- data %>%
+  group_by(kategori_hartanah, kumpulan_jenis) %>%
+  summarise(n = n(),
+            median_luas_lot      = round(median(luas_lot), 1),
+            median_luas_bangunan = round(median(luas), 1),
+            median_nisbah        = round(median(nisbah_lot), 2),
+            peratus_lot_sama     = round(mean(abs(luas_lot - luas) < 0.01) * 100, 1),
+            .groups = "drop")
+print(as.data.frame(jadual_lot), row.names = FALSE)
+write_csv(jadual_lot, "output_EDA/luas_lot_ringkasan_kumpulan.csv")
+
+jadual_lot_kategori <- data %>%
+  group_by(kategori_hartanah) %>%
+  summarise(n = n(),
+            median_luas_lot = round(median(luas_lot), 1),
+            Q1_luas_lot = round(quantile(luas_lot, .25), 1),
+            Q3_luas_lot = round(quantile(luas_lot, .75), 1),
+            kepencongan_log_luas_lot = round(skewness(log_luas_lot), 2),
+            .groups = "drop")
+cat("\nRingkasan luas lot mengikut kategori (Landed vs Strata)\n")
+print(as.data.frame(jadual_lot_kategori), row.names = FALSE)
+write_csv(jadual_lot_kategori, "output_EDA/luas_lot_ringkasan_kategori.csv")
+
+# --- (b) Taburan ---
+g_lot_a <- ggplot(data, aes(log_luas_lot, fill = kategori_hartanah)) +
+  geom_histogram(bins = 50, colour = "white") +
+  facet_wrap(~ kategori_hartanah, scales = "free_y") +
+  scale_fill_manual(values = c(Strata = "#2C7FB8", Landed = "#41AB5D")) +
+  labs(title = "Taburan log(Luas Lot) mengikut Kategori",
+       x = "log(Luas lot, m persegi)", y = "Kekerapan") +
+  theme(legend.position = "none")
+
+g_lot_b <- data %>%
+  filter(kategori_hartanah == "Landed") %>%
+  ggplot(aes(reorder(kumpulan_jenis, nisbah_lot, median), nisbah_lot)) +
+  geom_boxplot(fill = "#A1D99B", outlier.alpha = 0.3) +
+  geom_hline(yintercept = 1, linetype = "dashed", colour = "red") +
+  scale_y_log10() + coord_flip() +
+  labs(title = "Nisbah Luas Lot / Luas Bangunan (Landed)",
+       subtitle = "Garis merah = 1 (lot sama dengan bangunan)",
+       x = NULL, y = "Nisbah (skala log)")
+
+g_lot_taburan <- g_lot_a / g_lot_b
+print(g_lot_taburan)
+simpan(g_lot_taburan, "15_luas_lot_taburan", 11, 9)
+
+# --- (c) Korelasi Spearman (harga, luas lot, luas bangunan) ---
+cat("\n(c) Korelasi Spearman\n")
+kor_satu <- function(d, nama) {
+  ct <- suppressWarnings(cor.test(d$luas_lot, d$harga, method = "spearman", exact = FALSE))
+  tibble(kumpulan = nama, n = nrow(d),
+         rho_harga_luas_lot = unname(ct$estimate),
+         p_harga_luas_lot   = ct$p.value,
+         rho_harga_bangunan = suppressWarnings(cor(d$luas, d$harga, method = "spearman")),
+         rho_lot_bangunan   = suppressWarnings(cor(d$luas_lot, d$luas, method = "spearman")))
+}
+kor_lot <- bind_rows(
+  kor_satu(data, "Semua"),
+  kor_satu(filter(data, kategori_hartanah == "Strata"), "Strata"),
+  kor_satu(filter(data, kategori_hartanah == "Landed"), "Landed"),
+  data %>% group_by(kumpulan_jenis) %>% filter(n() >= 10, n_distinct(luas_lot) >= 3) %>%
+    group_split() %>% map_dfr(~ kor_satu(.x, as.character(.x$kumpulan_jenis[1])))
+) %>%
+  mutate(p_harga_luas_lot = signif(p_harga_luas_lot, 3),
+         across(starts_with("rho"), ~ round(., 3)))
+print(as.data.frame(kor_lot), row.names = FALSE)
+write_csv(kor_lot, "output_EDA/luas_lot_korelasi.csv")
+cat("Petunjuk: rho_lot_bangunan yang tinggi dalam Landed bermakna luas lot dan luas\n",
+    "bangunan berkait rapat (rujuk GVIF pada fasa pemodelan). Dalam Strata, luas lot\n",
+    "hampir sama dengan luas bangunan, maka ia tidak menambah maklumat.\n")
+
+# --- (d) Hubungan dengan harga mengikut kategori ---
+g_lot_harga <- ggplot(data, aes(log_luas_lot, log_harga, colour = kategori_hartanah)) +
+  geom_point(alpha = 0.3) +
+  geom_smooth(method = "lm", formula = y ~ x, colour = "red", se = FALSE) +
+  facet_wrap(~ kategori_hartanah, scales = "free_x") +
+  scale_colour_manual(values = c(Strata = "#2C7FB8", Landed = "#41AB5D")) +
+  labs(title = "log(Harga) lwn log(Luas Lot) mengikut Kategori",
+       x = "log(Luas lot)", y = "log(Harga)") +
+  theme(legend.position = "none")
+print(g_lot_harga)
+simpan(g_lot_harga, "16_luas_lot_vs_harga", 11, 5)
+
+# --- (e) Maklumat tambahan luas lot dalam Landed (ujian F tersarang, DESKRIPTIF) ---
+landed <- data %>% filter(kategori_hartanah == "Landed") %>% droplevels()
+m0 <- lm(log_harga ~ log_luas + tingkat + kumpulan_jenis + mukim, data = landed)
+m1 <- update(m0, . ~ . + log_luas_lot)
+cat("\n(e) Landed: adakah luas lot menambah maklumat selepas luas bangunan, tingkat,\n",
+    "    kumpulan jenis dan mukim? (ujian F tersarang, deskriptif sahaja)\n", sep = "")
+print(anova(m0, m1))
+cat(sprintf("R2 terlaras tanpa luas lot: %.3f | dengan luas lot: %.3f (n Landed = %d)\n",
+            summary(m0)$adj.r.squared, summary(m1)$adj.r.squared, nrow(landed)))
+write_csv(tibble(model = c("tanpa_luas_lot", "dengan_luas_lot"),
+                 r2_terlaras = c(summary(m0)$adj.r.squared, summary(m1)$adj.r.squared),
+                 n = nrow(landed)),
+          "output_EDA/luas_lot_landed_r2.csv")
+
+# TAFSIRAN (isi selepas menyemak jadual dan carta di atas):
+# - Bagi Strata, nyatakan peratus_lot_sama (jangkaan hampir 100%), maka luas lot
+#   tidak membawa maklumat tambahan.
+# - Bagi Landed, nyatakan median nisbah lot/bangunan mengikut kumpulan jenis dan
+#   kumpulan yang nisbahnya paling tinggi (rumah sesebuah/berkembar).
+# - Nyatakan rho harga-luas lot berbanding harga-luas bangunan dalam Landed, dan
+#   rho lot-bangunan (kekolinearan).
+# - Laporkan sama ada ujian F tersarang (e) signifikan, dan perubahan R2 terlaras.
+#   Ini asas pemasukan log_luas_lot dalam Fasa 4 hingga 9.
+
+# -----------------------------------------------------------------------------
+# 9. HARGA SEUNIT LUAS (RM/m persegi)
+# -----------------------------------------------------------------------------
+cat("\n===== 9. HARGA SEUNIT LUAS =====\n")
+data <- data %>% mutate(harga_per_m2 = harga / luas)
+
+print(as.data.frame(
+  data %>% summarise(median = median(harga_per_m2), purata = mean(harga_per_m2),
+                     Q1 = quantile(harga_per_m2, .25), Q3 = quantile(harga_per_m2, .75),
+                     maks = max(harga_per_m2)) %>% round(0)))
+
+g_ppm <- ggplot(data, aes(reorder(mukim, harga_per_m2, median), harga_per_m2)) +
+  geom_boxplot(fill = "#FDD0A2", outlier.alpha = 0.3) +
+  scale_y_log10(labels = label_comma()) +
+  coord_flip() +
+  labs(title = "Harga seunit Luas mengikut Mukim", x = NULL, y = "RM per meter persegi (skala log)")
+print(g_ppm)
+simpan(g_ppm, "13_harga_per_m2_mukim", 10, 6)
+
+# TAFSIRAN: Harga seunit luas menormalkan kesan saiz hartanah dan
+# membolehkan perbandingan nilai antara mukim dengan lebih adil. Mukim yang
+# kelihatan mahal berdasarkan harga mutlak mungkin hanya mempunyai unit
+# yang lebih besar, bukan harga seunit yang lebih tinggi. Bagi hartanah bertanah,
+# harga seunit luas bangunan tidak mengambil kira nilai tanah (lihat 8c).
+
+# -----------------------------------------------------------------------------
+# 10. KUMPULAN JENIS BANGUNAN (7 KUMPULAN, DARIPADA FASA 2)
+# -----------------------------------------------------------------------------
+cat("\n===== 10. KUMPULAN JENIS BANGUNAN =====\n")
+# kumpulan_jenis sudah ditetapkan pada Fasa 2; tidak dikira semula di sini
+# supaya definisi kumpulan hanya wujud pada satu tempat.
+cat("Pemetaan jenis bangunan kepada kumpulan:\n")
+print(data %>% count(kumpulan_jenis, jenis) %>% as.data.frame(), row.names = FALSE)
+
+jadual_kumpulan <- data %>% group_by(kumpulan_jenis) %>%
+  summarise(bil = n(), peratus = round(n() / nrow(data) * 100, 1),
+            median_harga = median(harga), median_luas = median(luas)) %>%
+  arrange(desc(bil))
+print(as.data.frame(jadual_kumpulan))
+write_csv(jadual_kumpulan, "output_EDA/ringkasan_kumpulan_jenis.csv")
+
+g_kump <- ggplot(data, aes(reorder(kumpulan_jenis, harga, median), harga)) +
+  geom_boxplot(fill = "#BCBDDC", outlier.alpha = 0.3) +
+  scale_y_log10(labels = label_number(scale = 1e-6, suffix = " juta")) +
+  coord_flip() +
+  labs(title = "Harga mengikut Kumpulan Jenis Bangunan", x = NULL, y = "Harga (RM, skala log)")
+print(g_kump)
+simpan(g_kump, "14_harga_kumpulan_jenis")
+
+# TAFSIRAN: Pengelompokan 24 kategori asal kepada tujuh kumpulan menjadikan
+# perbandingan lebih ringkas dan mudah ditafsir. Kumpulan bersaiz kecil
+# (terutamanya Teres Mewah) perlu diberi perhatian pada fasa pemodelan.
+
+# -----------------------------------------------------------------------------
+# 11. SIMPAN DATA YANG TELAH DIPERKAYAKAN (tanpa lajur dummy)
+# -----------------------------------------------------------------------------
+write_csv(select(data, all_of(lajur_inti), kategori_hartanah, luas_lot, log_luas_lot,
+                 log_harga, log_luas, harga_per_m2),
+          "output_EDA/Dataset_Hartanah_KL_EDA.csv")
+
+cat("\n===== EDA SELESAI. Semua output disimpan dalam folder 'output_EDA' =====\n")
